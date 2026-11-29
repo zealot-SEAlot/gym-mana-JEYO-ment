@@ -13,8 +13,11 @@ import { ExpiringSoon } from "../desk/ExpiringSoon.tsx";
 import { MemberList } from "../desk/MemberList.tsx";
 import { RegisterMemberPage } from "../desk/RegisterMemberPage.tsx";
 import { RenewPage } from "../desk/RenewPage.tsx";
+import { SalePage } from "../desk/SalePage.tsx";
 import { DevicesPage } from "../owner/DevicesPage.tsx";
 import { PlansPage } from "../owner/PlansPage.tsx";
+import { ProductsPage } from "../owner/ProductsPage.tsx";
+import { RestockPage } from "../owner/RestockPage.tsx";
 import { StaffPage } from "../owner/StaffPage.tsx";
 
 export type ScreenGroup = "desk" | "owner";
@@ -77,4 +80,9 @@ export const SCREENS: readonly Screen[] = [
     element: <RegisterMemberPage existingMember />,
   },
   { path: "/owner/devices", label: "Devices", group: "owner", element: <DevicesPage /> },
+  // Ringing up sealed items, shakes, and coaching (R22 to R25, F4)
+  { path: "/desk/sell", label: "Sell", group: "desk", element: <SalePage /> },
+  // Prices, restocks, and stock corrections are the owner's alone (R4, R26, R63)
+  { path: "/owner/products", label: "Products", group: "owner", element: <ProductsPage /> },
+  { path: "/owner/stock", label: "Stock", group: "owner", element: <RestockPage /> },
 ];
