@@ -32,11 +32,18 @@ export function setCsrfToken(token: string | null): void {
 
 // What the shell does when the server says the session is gone: show the sign-in screen. Set once
 // by the shell, so no screen has to handle an idle timeout itself (R52)
-let onSignedOut: () => void = () => undefined;
+// feedPaused is true when the desk feed noticed, so the sign-in screen can say door results are
+// paused (KTD10)
+let onSignedOut: (feedPaused: boolean) => void = () => undefined;
 
 /** The shell calls this once with what to do when any request comes back "signed_out". */
-export function setSignedOutHandler(handler: () => void): void {
+export function setSignedOutHandler(handler: (feedPaused: boolean) => void): void {
   onSignedOut = handler;
+}
+
+/** The desk feed calls this when its stream says the session ended (DoorFeed.tsx). */
+export function feedSignedOut(): void {
+  onSignedOut(true);
 }
 
 export interface ApiOptions {
@@ -94,7 +101,7 @@ export async function api<T>(path: string, options: ApiOptions): Promise<T> {
   if (!response.ok) {
     const { error, details } = (answer ?? {}) as { error?: unknown; details?: unknown };
     if (error === "signed_out") {
-      onSignedOut();
+      onSignedOut(false);
     }
     const retryAfter = Number(response.headers.get("Retry-After"));
     throw new ApiError(

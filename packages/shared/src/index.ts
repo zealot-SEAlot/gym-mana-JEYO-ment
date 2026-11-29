@@ -10,6 +10,7 @@ export {
 } from "./accounts.ts";
 export {
   deskCheckInSchema,
+  type DoorEvent,
   overrideSchema,
   REJECTION_REASONS,
   type RejectionReason,

@@ -53,6 +53,16 @@ export function loadSession(db: GymDatabase): RequestHandler {
   };
 }
 
+/**
+ * Whether the session that opened this request is still live now, for the desk feed, which stays
+ * open for hours (KTD10). Asking never counts as activity, so an open feed can't keep a session
+ * alive (R52). False after an idle timeout, a sign-out, or the account being disabled.
+ */
+export function stillSignedIn(db: GymDatabase, request: Request): boolean {
+  const token = readCookie(request, COOKIE);
+  return token !== undefined && findSession(db, token, new Date(), false) !== null;
+}
+
 /** POST /sign-in, POST /sign-out, and GET /session, mounted at /api/auth. */
 export function signInRouter(db: GymDatabase): Router {
   const router = express.Router();

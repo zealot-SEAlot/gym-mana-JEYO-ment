@@ -19,13 +19,16 @@ type Who = SignedIn | null | "loading";
 export function AppShell({ screens = SCREENS }: { screens?: readonly Screen[] }) {
   const [who, setWho] = useState<Who>("loading");
   const [signOutError, setSignOutError] = useState<string | null>(null);
+  // The desk feed found the session ended: the sign-in screen says door results are paused (KTD10)
+  const [feedPaused, setFeedPaused] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
     // Any request that finds the session gone (idle timeout, account disabled) lands here (R52)
-    setSignedOutHandler(() => {
+    setSignedOutHandler((feedPaused) => {
       setCsrfToken(null);
       setWho(null);
+      setFeedPaused(feedPaused);
     });
     // React runs effects twice in development to catch mistakes, so an answer that arrives after
     // this effect was cleaned up is ignored
@@ -69,7 +72,19 @@ export function AppShell({ screens = SCREENS }: { screens?: readonly Screen[] })
     return <p className="loading">Loading…</p>;
   }
   if (who === null) {
-    return <LoginPage onSignedIn={setWho} />;
+    return (
+      <LoginPage
+        onSignedIn={(signedIn) => {
+          setFeedPaused(false);
+          setWho(signedIn);
+        }}
+        notice={
+          feedPaused
+            ? "Door results are paused because the sign-in ended. Sign in to see the scans that arrived meanwhile."
+            : undefined
+        }
+      />
+    );
   }
 
   const visible = screensFor(who.role, screens);

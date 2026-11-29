@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { api, setCsrfToken } from "../api.ts";
+import { api, feedSignedOut, setCsrfToken } from "../api.ts";
 import { fetchMock, json, noContent, serve } from "../test-server.ts";
 import { AppShell } from "./AppShell.tsx";
 import type { Screen } from "./screens.tsx";
@@ -148,6 +148,34 @@ describe("AppShell", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Reload" }));
 
     expect(await screen.findByRole("heading", { name: "Sign in" })).toBeDefined();
+    // Only the door feed says door results are paused
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("says door results are paused when the door feed finds the session ended, until sign-in", async () => {
+    serve({
+      "GET /api/auth/session": json(200, LEE),
+      "POST /api/auth/sign-in": json(200, OWNER),
+    });
+    renderAt("/leave");
+    await screen.findByRole("heading", { name: "Leave requests" });
+
+    act(() => {
+      feedSignedOut();
+    });
+
+    expect((await screen.findByRole("status")).textContent).toMatch(/Door results are paused/);
+    fireEvent.change(screen.getByRole("textbox", { name: "Sign-in name" }), {
+      target: { value: "jeyo" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "correct horse battery" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    // Back on the same screen, as whoever signed in, and no longer paused
+    expect(await screen.findByRole("heading", { name: "Leave requests" })).toBeDefined();
+    expect(screen.getByText("Jeyo")).toBeDefined();
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("shows the sign-in screen when the gym PC can't be reached on load", async () => {

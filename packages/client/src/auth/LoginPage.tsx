@@ -16,7 +16,14 @@ export interface SignedIn {
   role: AccountRole;
 }
 
-export function LoginPage({ onSignedIn }: { onSignedIn: (signedIn: SignedIn) => void }) {
+/** notice is a sentence shown above the form, such as the desk feed's "door results are paused". */
+export function LoginPage({
+  onSignedIn,
+  notice,
+}: {
+  onSignedIn: (signedIn: SignedIn) => void;
+  notice?: string | undefined;
+}) {
   const [signInName, setSignInName] = useState("");
   const [password, setPassword] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -57,6 +64,11 @@ export function LoginPage({ onSignedIn }: { onSignedIn: (signedIn: SignedIn) => 
   return (
     <main>
       <h1>{GYM_NAME}</h1>
+      {notice !== undefined && (
+        <p role="status" className="paused">
+          {notice}
+        </p>
+      )}
       <form
         onSubmit={(event) => {
           void signIn(event);
