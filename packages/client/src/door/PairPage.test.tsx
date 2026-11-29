@@ -31,13 +31,11 @@ afterEach(() => {
 });
 
 describe("PairPage", () => {
-  it("says a paired tablet is paired and keeps its CSRF token for scans", async () => {
+  it("shows a paired tablet the scan screen and keeps its CSRF token for scans", async () => {
     serve({ "GET /api/devices/this": json(200, { deviceId: 1, csrfToken: "csrf-door" }) });
     render(<PairPage />);
 
-    expect((await screen.findByRole("status")).textContent).toBe(
-      "This tablet is paired as the door tablet.",
-    );
+    expect(await screen.findByRole("heading", { name: "Scan your card" })).toBeDefined();
     expect(screen.queryByRole("textbox", { name: "Pairing code" })).toBeNull();
     expect(await csrfTokenSent()).toBe("csrf-door");
   });
@@ -52,14 +50,31 @@ describe("PairPage", () => {
 
     typeCode("k7qm 2xrt 9hpa wd3n e5yb");
 
-    expect((await screen.findByRole("status")).textContent).toBe(
-      "This tablet is paired as the door tablet.",
-    );
+    expect(await screen.findByRole("heading", { name: "Scan your card" })).toBeDefined();
     expect(sent()).toContainEqual({
       request: "POST /api/devices/pair",
       body: { pairingCode: "k7qm 2xrt 9hpa wd3n e5yb" },
     });
     expect(await csrfTokenSent()).toBe("csrf-new");
+  });
+
+  it("asks for a new code when the owner revoked the tablet", async () => {
+    serve({
+      "GET /api/devices/this": json(200, { deviceId: 1, csrfToken: "csrf-door" }),
+      "POST /api/check-ins/scan": json(401, { error: "signed_out" }),
+    });
+    render(<PairPage />);
+    await screen.findByRole("heading", { name: "Scan your card" });
+
+    // A keyboard-style scanner typing a code and pressing Enter
+    for (const key of [..."ABC", "Enter"]) {
+      fireEvent.keyDown(window, { key });
+    }
+
+    expect(await screen.findByRole("heading", { name: "Pair this tablet" })).toBeDefined();
+    expect(screen.getByRole("alert").textContent).toBe(
+      "This tablet is no longer paired. Ask the owner for a new code.",
+    );
   });
 
   it("shows the form in a browser that is signed in but not paired", async () => {
