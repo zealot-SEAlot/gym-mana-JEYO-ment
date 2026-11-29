@@ -14,7 +14,7 @@ import type { FormEvent } from "react";
 
 import { api } from "../api.ts";
 import type { AddOnItem, Catalog, Product } from "../desk/SalePage.tsx";
-import { errorMessage, fieldErrorsOf, TextField } from "../forms.tsx";
+import { errorMessage, fieldErrorsOf, pesosText, TextField } from "../forms.tsx";
 import type { Checked, FieldErrors } from "../forms.tsx";
 
 // The answers every form on this screen may meet
@@ -23,11 +23,6 @@ const WORDS = {
   product_not_found: "This item is gone. Reload the screen.",
   add_on_not_found: "This add-on is gone. Reload the screen.",
 };
-
-/** Whole centavos as the pesos to put in a price box: 4550 as "45.50". No decimal math (KTD7). */
-export function pesosText(centavos: number): string {
-  return `${Math.trunc(centavos / 100)}.${String(centavos % 100).padStart(2, "0")}`;
-}
 
 // A box holding a whole number, sent as a number. An empty box sends NaN, which the schema names
 function count(text: string): number {

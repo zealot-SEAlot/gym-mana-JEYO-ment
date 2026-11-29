@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Catalog } from "../desk/SalePage.tsx";
 import { fetchMock, json, noContent, sent, serve } from "../test-server.ts";
-import { pesosText, ProductsPage } from "./ProductsPage.tsx";
+import { ProductsPage } from "./ProductsPage.tsx";
 
 const CATALOG: Catalog = {
   products: [
@@ -32,13 +32,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
-});
-
-describe("pesosText", () => {
-  it("writes whole centavos as pesos for a price box", () => {
-    expect(pesosText(4550)).toBe("45.50");
-    expect(pesosText(5)).toBe("0.05");
-  });
 });
 
 describe("ProductsPage", () => {
@@ -107,7 +100,7 @@ describe("ProductsPage", () => {
     type("Add-on price in pesos", "twelve");
     fireEvent.click(screen.getByRole("button", { name: "Add add-on" }));
 
-    expect(await screen.findByText("Type an amount like 85 or 85.50")).toBeDefined();
+    expect(await screen.findByText("Enter a price like 800 or 800.50")).toBeDefined();
     expect(sent()).toHaveLength(1);
   });
 

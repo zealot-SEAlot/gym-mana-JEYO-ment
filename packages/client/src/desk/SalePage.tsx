@@ -353,8 +353,8 @@ function SaleLine({
         </div>
       )}
       {line.product.needsMember && (
-        // ponytail: the member's number is typed, because there is no member search yet. Swap in
-        // a member picker when the member list screen (U8) lands
+        // ponytail: the member's number is typed. Swap in a picker built on U5a's member search
+        // by name (GET /api/members?name=), so staff pick the member instead
         <TextField
           label={`Member number for ${name}`}
           name="memberNumber"
