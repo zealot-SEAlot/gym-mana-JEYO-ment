@@ -1,6 +1,6 @@
 // The check-in rules (R15, R16, R17, R57, KTD8, KTD10), as the scan diagram in the plan draws
 // them. Pure functions: the server looks the member up, asks these, and saves the answer in one
-// transaction. U9 adds the day-pass branch.
+// transaction. dayPassRefusal is the day-pass branch (U9).
 import { isActiveOn } from "../membership/expiry.ts";
 import type { CHECK_IN_KINDS } from "../schema/checkins.ts";
 
@@ -35,7 +35,40 @@ export function checkInRefusal(
   return null;
 }
 
-// A member code is 32 upper-case hex characters (server/src/members/codes.ts)
+/** What a check-in needs to know about a day pass (R20). */
+export interface PassOnDay {
+  // The one Manila day the pass is good for: the day it was bought
+  validOn: string;
+  // The pass or its payment was voided, which makes the pass invalid (R47)
+  voided: boolean;
+  // Whether a non-voided door entry already exists for the pass
+  usedAtDoor: boolean;
+}
+
+/**
+ * Why a day-pass check-in is refused, or null to accept it (R20, AE5), the "day pass" branch of
+ * the scan diagram. scan_using is the door's one entry; an override is the desk letting the
+ * holder back in later that same day, which doesn't use the door entry (KTD8). Any day but the
+ * one it was bought on, or a voided pass, is "pass not valid" at the door and the desk alike.
+ *
+ * The database has the last word on "used" (check_ins_pass_once), as for members.
+ */
+export function dayPassRefusal(
+  pass: PassOnDay,
+  day: string,
+  kind: (typeof CHECK_IN_KINDS)[number],
+): "pass_not_valid" | null {
+  if (pass.voided || pass.validOn !== day) {
+    return "pass_not_valid";
+  }
+  if (kind === "scan_using" && pass.usedAtDoor) {
+    return "pass_not_valid";
+  }
+  return null;
+}
+
+// A member code is 32 upper-case hex characters (server/src/members/codes.ts). A day-pass token
+// has the same form (U9), so this reads both, and the scan looks it up as either
 const MEMBER_CODE = /^[0-9A-F]{32}$/;
 
 /**

@@ -2,8 +2,10 @@
 export * from "./schema/index.ts";
 export {
   checkInRefusal,
+  dayPassRefusal,
   memberCodeFrom,
   type MemberOnDay,
+  type PassOnDay,
   shortenedScan,
 } from "./checkins/rules.ts";
 export {
@@ -22,3 +24,4 @@ export {
   salesSection,
   stockOn,
 } from "./reports/sales-section.ts";
+export { walkInSection } from "./reports/walkin-section.ts";
