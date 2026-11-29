@@ -16,6 +16,7 @@ import { deskFeedRouter } from "./events/desk-feed.ts";
 import { errorHandler, HttpError } from "./http/errors.ts";
 import { noStore, securityHeaders } from "./http/security-headers.ts";
 import { membersRouter } from "./members/members.routes.ts";
+import { renewalsRouter } from "./membership/renewals.routes.ts";
 import { paymentsRouter } from "./payments/payments.routes.ts";
 import { plansRouter } from "./plans/plans.routes.ts";
 
@@ -64,6 +65,7 @@ export function createApp({
   api.use("/check-ins", checkInsRouter(db, localOnlyDb, photosDir));
   api.use("/desk-feed", deskFeedRouter(db, localOnlyDb));
   api.use("/plans", plansRouter(db));
+  api.use("/renewals", renewalsRouter(db));
   api.use(() => {
     throw new HttpError(404, "not_found");
   });
