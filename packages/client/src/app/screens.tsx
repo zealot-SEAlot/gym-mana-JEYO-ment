@@ -14,6 +14,7 @@ import { MemberList } from "../desk/MemberList.tsx";
 import { RegisterMemberPage } from "../desk/RegisterMemberPage.tsx";
 import { RenewPage } from "../desk/RenewPage.tsx";
 import { SalePage } from "../desk/SalePage.tsx";
+import { SellDayPass } from "../desk/SellDayPass.tsx";
 import { DevicesPage } from "../owner/DevicesPage.tsx";
 import { PlansPage } from "../owner/PlansPage.tsx";
 import { ProductsPage } from "../owner/ProductsPage.tsx";
@@ -52,6 +53,13 @@ export const SCREENS: readonly Screen[] = [
   // Every door scan, live, with "Check in anyway" for a second visit (R14, R16, KTD10)
   { path: "/desk/door-feed", label: "Door feed", group: "desk", element: <DoorFeed /> },
   { path: "/desk/check-in", label: "Check in by name", group: "desk", element: <CheckInByName /> },
+  // A walk-in pays and gets a one-day pass to scan at the door (R19, R20)
+  {
+    path: "/desk/day-pass",
+    label: "Sell day pass",
+    group: "desk",
+    element: <SellDayPass />,
+  },
   {
     path: "/desk/register",
     label: "Register member",
