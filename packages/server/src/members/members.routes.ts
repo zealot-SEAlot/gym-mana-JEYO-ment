@@ -1,9 +1,16 @@
-// The desk's member routes (R8, R9, U4), mounted at /api/members. Owner and staff both register
-// members; nobody else may see member data, so the door tablet and signed-out requests are refused.
-// U8 adds edits, photo replacement, and erasure.
+// The desk's member routes (R8, R9, R59, R62, U4, U8), mounted at /api/members. Owner and staff
+// both register and edit members; nobody else may see member data, so the door tablet and
+// signed-out requests are refused. Names, every code at once, and erasure are the owner's alone.
 import { statusOn } from "@jeyos/domain";
-import { carryOverExpirySchema, manilaDate, registerMemberSchema } from "@jeyos/shared";
-import type { RegisterMember } from "@jeyos/shared";
+import {
+  carryOverExpirySchema,
+  consentChangeSchema,
+  editMemberSchema,
+  eraseMemberSchema,
+  manilaDate,
+  registerMemberSchema,
+} from "@jeyos/shared";
+import type { ConsentChange, EditMember, RegisterMember } from "@jeyos/shared";
 import { z } from "zod";
 import express from "express";
 import type { Request, Router } from "express";
@@ -15,6 +22,8 @@ import type { GymDatabase, LocalOnlyDatabase } from "../db/client.ts";
 import { HttpError } from "../http/errors.ts";
 import { validateBody } from "../http/validate.ts";
 import { carryOverExpiry, expiryOf } from "../membership/ledger.ts";
+import { eraseMember } from "./erasure.ts";
+import { changeConsents, editMember, replaceCode, replaceEveryCode } from "./member-edits.ts";
 import { findMember, listMembers, registerMember, searchMembers } from "./members.service.ts";
 import type { Member } from "./members.service.ts";
 import { memberPhotoPath, PHOTO_MAX_BYTES, preparePhoto, saveMemberPhoto } from "./photos.ts";
@@ -37,9 +46,9 @@ const listQuery = z.object({
 });
 
 /**
- * POST /, GET / (search by ?name=, or the whole list for ?date=), GET /:id, GET /:id/qr.svg,
- * POST /:id/photo, GET /:id/photo, and
- * POST /:id/carried-over-expiry. photosDir is config.photosDir.
+ * POST /, GET / (search by ?name=, or the whole list for ?date=), GET /:id, PATCH /:id,
+ * GET /:id/qr.svg, POST /:id/photo, GET /:id/photo, POST /:id/consents, POST /:id/code,
+ * POST /codes, POST /:id/erasure, and POST /:id/carried-over-expiry. photosDir is config.photosDir.
  */
 export function membersRouter(
   gym: GymDatabase,
@@ -106,9 +115,33 @@ export function membersRouter(
     response.type("image/svg+xml").send(renderSVG(code, { ecc: "M" }));
   });
 
+  // Staff fix the phone and email; a new name is the owner's alone (R59). Only the fields sent
+  // change, and each change gets its audit row with the old and new values (member-edits.ts)
+  router.patch(
+    "/:id",
+    allow("owner", "staff"),
+    validateBody(editMemberSchema),
+    (request, response) => {
+      const { id } = memberFrom(gym, localOnly, request);
+      const result = editMember(
+        gym,
+        localOnly,
+        id,
+        request.body as EditMember,
+        signedInAs(request)!,
+        new Date(),
+      );
+      if (result === "name_needs_owner") {
+        throw new HttpError(403, result);
+      }
+      response.status(204).end();
+    },
+  );
+
   // The picture's own bytes are the body, not a form, so there is no file name to trust or
   // ignore. Any content type is read: the bytes decide what it is (preparePhoto), not the header.
-  // Over PHOTO_MAX_BYTES, express.raw stops reading and answers 413 (errors.ts)
+  // Over PHOTO_MAX_BYTES, express.raw stops reading and answers 413 (errors.ts). A member who has a
+  // photo gets the new one instead (R59)
   router.post(
     "/:id/photo",
     allow("owner", "staff"),
@@ -121,10 +154,63 @@ export function membersRouter(
         throw new HttpError(415, "not_a_photo");
       }
       const result = Number.isSafeInteger(id)
-        ? await saveMemberPhoto(gym, localOnly, photosDir, id, jpeg)
+        ? saveMemberPhoto(gym, localOnly, photosDir, id, jpeg, signedInAs(request)!, new Date())
         : "member_not_found";
       if (result !== "saved") {
-        throw new HttpError(result === "photo_exists" ? 409 : 404, result);
+        throw new HttpError(404, result);
+      }
+      response.status(204).end();
+    },
+  );
+
+  // A change of mind about the online backup or reminders (R8). A new backup answer moves the
+  // member's details and photo to the other file and folder (KTD13)
+  router.post(
+    "/:id/consents",
+    allow("owner", "staff"),
+    validateBody(consentChangeSchema),
+    (request, response) => {
+      const { id } = memberFrom(gym, localOnly, request);
+      changeConsents(
+        gym,
+        localOnly,
+        photosDir,
+        id,
+        request.body as ConsentChange,
+        signedInAs(request)!,
+        new Date(),
+      );
+      response.status(204).end();
+    },
+  );
+
+  // A lost or shared card (R9): the old code stops working at the door, and the card screen draws
+  // the new one from qr.svg
+  router.post("/:id/code", allow("owner", "staff"), (request, response) => {
+    const { id } = memberFrom(gym, localOnly, request);
+    replaceCode(gym, id, signedInAs(request)!, new Date());
+    response.status(204).end();
+  });
+
+  // Every member's code at once, if the online copy is ever exposed (R9, KTD13). Owner only:
+  // every member then needs a new card
+  router.post("/codes", allow("owner"), (request, response) => {
+    response.json({ replaced: replaceEveryCode(gym, signedInAs(request)!, new Date()) });
+  });
+
+  // Erasing a former member on request (R62). Owner only, with a reason for the audit log
+  router.post(
+    "/:id/erasure",
+    allow("owner"),
+    validateBody(eraseMemberSchema),
+    (request, response) => {
+      const id = Number(request.params.id);
+      const { reason } = request.body as z.infer<typeof eraseMemberSchema>;
+      const result = Number.isSafeInteger(id)
+        ? eraseMember(gym, localOnly, photosDir, id, reason, signedInAs(request)!, new Date())
+        : "member_not_found";
+      if (result !== "erased") {
+        throw new HttpError(404, result);
       }
       response.status(204).end();
     },

@@ -3,15 +3,16 @@
 // Photos of members who declined the online backup go in their own folder, which the cloud
 // backup (U16) leaves out, the same way their details live in the local-only file (KTD13).
 import { randomBytes } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { memberDetails } from "@jeyos/domain";
-import { and, eq, isNull } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import sharp from "sharp";
 
+import type { SignedIn } from "../auth/sessions.ts";
 import type { GymDatabase, LocalOnlyDatabase } from "../db/client.ts";
-import { findDetails } from "./members.service.ts";
+import { auditMemberEdit, findDetails } from "./members.service.ts";
 
 /** Bigger uploads are refused before they are read in full. A phone photo is usually 2 to 6 MB */
 export const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
@@ -50,57 +51,75 @@ export async function preparePhoto(upload: Buffer): Promise<Buffer | null> {
 }
 
 // photos/online-backup is copied to the cloud backup (U16); photos/local-only never is
-function folderFor(photosDir: string, onlineBackup: boolean): string {
+export function folderFor(photosDir: string, onlineBackup: boolean): string {
   return join(photosDir, onlineBackup ? "online-backup" : "local-only");
 }
 
 /**
- * Saves a JPEG from preparePhoto as the member's photo. A member gets one photo here, at
- * registration; replacing it is an edit that U8 adds with its audit row (R59).
+ * Saves a JPEG from preparePhoto as the member's photo, at registration or later to replace one
+ * (R59). Each save is a member_edit with the old and new file names as personal values, which an
+ * erasure blanks (KTD9, R62). The old file is deleted once the new one is saved.
  *
  * The file name is made here, never taken from the upload, so a name like ../../server.key in
- * the request can't choose where the file lands (KTD2).
+ * the request can't choose where the file lands (KTD2). It starts with the member's id, so an
+ * erasure finds every photo of theirs, even one a power cut left behind: the new file is written
+ * before the row points at it, so a power cut can leave an extra file, never a missing photo.
  *
- * The row is marked first and the file written second. If the PC loses power in between, the
- * member shows a missing photo that staff can replace. The other order could leave a face in the
- * folder that no row points at, which an erasure (R62) would never find.
+ * Everything here is synchronous, so a second upload for the same member can't run in between:
+ * the server handles one request's synchronous work at a time.
  */
-export async function saveMemberPhoto(
+export function saveMemberPhoto(
   gym: GymDatabase,
   localOnly: LocalOnlyDatabase,
   photosDir: string,
   id: number,
   jpeg: Buffer,
-): Promise<"saved" | "member_not_found" | "photo_exists"> {
+  by: Pick<SignedIn, "accountId" | "displayName">,
+  now: Date,
+): "saved" | "member_not_found" {
   const found = findDetails(gym, localOnly, id);
   if (found === null) {
     return "member_not_found";
   }
-  const fileName = `${randomBytes(16).toString("hex")}.jpg`;
-  // Only while the member has no photo, so two uploads sent at once can't both win
-  const { changes } = found.file
-    .update(memberDetails)
-    .set({ photoFileName: fileName })
-    .where(and(eq(memberDetails.memberId, id), isNull(memberDetails.photoFileName)))
-    .run();
-  if (changes === 0) {
-    return "photo_exists";
-  }
   const folder = folderFor(photosDir, found.onlineBackup);
+  const fileName = `${String(id)}-${randomBytes(16).toString("hex")}.jpg`;
+  const before = found.details.photoFileName;
+  mkdirSync(folder, { recursive: true });
+  // "wx" refuses to overwrite a file, though a random name never repeats in practice
+  writeFileSync(join(folder, fileName), jpeg, { flag: "wx" });
   try {
-    await mkdir(folder, { recursive: true });
-    // "wx" refuses to overwrite a file, though a random name never repeats in practice
-    await writeFile(join(folder, fileName), jpeg, { flag: "wx" });
+    gym.transaction(() => {
+      auditMemberEdit(gym, id, by, now, [{ field: "photo", before, after: fileName }]);
+      // Last, so a failure here rolls the audit row back too (member-edits.ts)
+      found.file
+        .update(memberDetails)
+        .set({ photoFileName: fileName })
+        .where(eq(memberDetails.memberId, id))
+        .run();
+    });
   } catch (error) {
-    // The disk refused it: the member goes back to having no photo
-    found.file
-      .update(memberDetails)
-      .set({ photoFileName: null })
-      .where(and(eq(memberDetails.memberId, id), eq(memberDetails.photoFileName, fileName)))
-      .run();
+    // Nothing saved: the member keeps the photo they had
+    rmSync(join(folder, fileName), { force: true });
     throw error;
   }
+  if (before !== null) {
+    rmSync(join(folder, before), { force: true });
+  }
   return "saved";
+}
+
+/**
+ * Deletes every photo file of the member in both folders, for an erasure (R62). Their files start
+ * with their id (saveMemberPhoto), so this finds any a power cut left behind too.
+ */
+export function deleteMemberPhotos(photosDir: string, id: number): void {
+  for (const folder of [folderFor(photosDir, true), folderFor(photosDir, false)]) {
+    for (const name of existsSync(folder) ? readdirSync(folder) : []) {
+      if (name.startsWith(`${String(id)}-`)) {
+        rmSync(join(folder, name));
+      }
+    }
+  }
 }
 
 /** The full path of the member's photo file, or null when they have none or don't exist. */

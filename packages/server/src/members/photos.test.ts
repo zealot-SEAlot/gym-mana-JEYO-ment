@@ -1,6 +1,14 @@
 // Test pictures are drawn here with sharp, not stored as files: CI refuses image files outside
 // e2e/fixtures, and a drawn picture shows exactly what each test feeds in
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -11,7 +19,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { GymDatabase, LocalOnlyDatabase } from "../db/client.ts";
 import { openTestDatabase } from "../db/test-database.ts";
 import { findMember, registerMember } from "./members.service.ts";
-import { memberPhotoPath, preparePhoto, saveMemberPhoto } from "./photos.ts";
+import { deleteMemberPhotos, memberPhotoPath, preparePhoto, saveMemberPhoto } from "./photos.ts";
+
+// Lee at the desk, staff account 2 (each test adds the account)
+const STAFF = { accountId: 2, displayName: "Lee" };
+const NOW = new Date("2026-11-24T02:00:00.000Z");
 
 // A plain grey picture of the given size, ready to save as any format
 function picture(width: number, height: number) {
@@ -87,6 +99,9 @@ describe("saveMemberPhoto", () => {
 
   beforeEach(() => {
     ({ db: gym, localOnlyDb: localOnly } = openTestDatabase());
+    gym.$client.exec(
+      "INSERT INTO accounts (id, display_name, sign_in_name, role, password_hash, password_hash_method) VALUES (2, 'Lee', 'lee', 'staff', 'hash', 'argon2id')",
+    );
     photosDir = join(mkdtempSync(join(tmpdir(), "jeyos-photos-test-")), "photos");
   });
 
@@ -110,13 +125,17 @@ describe("saveMemberPhoto", () => {
       .id;
   }
 
-  it("saves the photo under a name the server made, in the online-backup folder", async () => {
+  const save = (id: number, bytes = jpeg) =>
+    saveMemberPhoto(gym, localOnly, photosDir, id, bytes, STAFF, NOW);
+
+  it("saves the photo under a name the server made, in the online-backup folder", () => {
     const id = register(true);
 
-    expect(await saveMemberPhoto(gym, localOnly, photosDir, id, jpeg)).toBe("saved");
+    expect(save(id)).toBe("saved");
 
     const [fileName] = readdirSync(join(photosDir, "online-backup"));
-    expect(fileName).toMatch(/^[0-9a-f]{32}\.jpg$/);
+    // The member's id first, so an erasure finds every file of theirs (R62)
+    expect(fileName).toMatch(new RegExp(`^${String(id)}-[0-9a-f]{32}\\.jpg$`));
     expect(memberPhotoPath(gym, localOnly, photosDir, id)).toBe(
       join(photosDir, "online-backup", fileName!),
     );
@@ -124,10 +143,10 @@ describe("saveMemberPhoto", () => {
     expect(findMember(gym, localOnly, id)?.hasPhoto).toBe(true);
   });
 
-  it("keeps the photo of a member who declined the online backup out of the backed-up folder", async () => {
+  it("keeps the photo of a member who declined the online backup out of the backed-up folder", () => {
     const id = register(false);
 
-    await saveMemberPhoto(gym, localOnly, photosDir, id, jpeg);
+    save(id);
 
     expect(readdirSync(photosDir)).toEqual(["local-only"]);
     expect(localOnly.$client.prepare("SELECT photo_file_name FROM member_details").get()).toEqual({
@@ -135,22 +154,80 @@ describe("saveMemberPhoto", () => {
     });
   });
 
-  it("refuses a second photo, and a member who doesn't exist", async () => {
+  it("replaces a photo, deletes the old file, and logs both file names apart (R59)", () => {
     const id = register(true);
-    await saveMemberPhoto(gym, localOnly, photosDir, id, jpeg);
+    save(id);
+    const [first] = readdirSync(join(photosDir, "online-backup"));
 
-    expect(await saveMemberPhoto(gym, localOnly, photosDir, id, jpeg)).toBe("photo_exists");
-    expect(await saveMemberPhoto(gym, localOnly, photosDir, 999, jpeg)).toBe("member_not_found");
-    expect(readdirSync(join(photosDir, "online-backup"))).toHaveLength(1);
+    expect(save(id, Buffer.from("a newer JPEG"))).toBe("saved");
+
+    const [second] = readdirSync(join(photosDir, "online-backup"));
+    expect(second).not.toBe(first);
+    expect(readFileSync(memberPhotoPath(gym, localOnly, photosDir, id)!).toString()).toBe(
+      "a newer JPEG",
+    );
+    expect(
+      gym.$client
+        .prepare(
+          "SELECT a.action, a.account_name, p.field, p.before, p.after FROM audit_personal_values p JOIN audit_log a ON a.id = p.audit_log_id ORDER BY p.id",
+        )
+        .all(),
+    ).toEqual([
+      { action: "member_edit", account_name: "Lee", field: "photo", before: null, after: first },
+      { action: "member_edit", account_name: "Lee", field: "photo", before: first, after: second },
+    ]);
   });
 
-  it("leaves the member without a photo when the disk refuses the file", async () => {
+  it("answers not found for a member who doesn't exist", () => {
+    expect(save(999)).toBe("member_not_found");
+    expect(existsSync(photosDir)).toBe(false);
+  });
+
+  it("keeps the old photo and leaves no new file when the save fails", () => {
+    const id = register(true);
+    save(id);
+    const [first] = readdirSync(join(photosDir, "online-backup"));
+    // An audit row can't be written outside a transaction, so this fails like a full disk would
+    gym.$client.exec("DROP TABLE audit_personal_values");
+
+    expect(() => save(id, Buffer.from("never saved"))).toThrow();
+
+    expect(readdirSync(join(photosDir, "online-backup"))).toEqual([first]);
+    expect(readFileSync(memberPhotoPath(gym, localOnly, photosDir, id)!)).toEqual(jpeg);
+  });
+
+  it("leaves the member without a photo when the disk refuses the file", () => {
     const id = register(true);
     // A file where the photos folder should be, so the folder can't be made
     writeFileSync(photosDir, "in the way");
 
-    await expect(saveMemberPhoto(gym, localOnly, photosDir, id, jpeg)).rejects.toThrow();
+    expect(() => save(id)).toThrow();
     expect(findMember(gym, localOnly, id)?.hasPhoto).toBe(false);
     expect(memberPhotoPath(gym, localOnly, photosDir, id)).toBeNull();
+  });
+});
+
+describe("deleteMemberPhotos", () => {
+  it("deletes only that member's files, in both folders, including ones no row points at", () => {
+    const photosDir = mkdtempSync(join(tmpdir(), "jeyos-photos-delete-test-"));
+    for (const [folder, name] of [
+      ["online-backup", "7-aa.jpg"],
+      ["local-only", "7-bb.jpg"],
+      ["online-backup", "70-cc.jpg"],
+      ["local-only", "17-dd.jpg"],
+    ] as const) {
+      mkdirSync(join(photosDir, folder), { recursive: true });
+      writeFileSync(join(photosDir, folder, name), "a face");
+    }
+
+    deleteMemberPhotos(photosDir, 7);
+
+    expect(readdirSync(join(photosDir, "online-backup"))).toEqual(["70-cc.jpg"]);
+    expect(readdirSync(join(photosDir, "local-only"))).toEqual(["17-dd.jpg"]);
+    rmSync(photosDir, { recursive: true });
+    // No photos folder yet: nothing to delete
+    expect(() => {
+      deleteMemberPhotos(photosDir, 7);
+    }).not.toThrow();
   });
 });

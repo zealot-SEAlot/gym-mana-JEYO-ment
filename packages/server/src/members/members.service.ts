@@ -1,11 +1,14 @@
-// Registering members and reading them back (R8, R9, R53). Built in U4; U8 adds edits and erasure.
+// Registering members and reading them back (R8, R9, R53). Built in U4; U8's edits are in
+// member-edits.ts and photos.ts, and its erasure in erasure.ts.
 // A member is three rows: members (the code, no personal data), consents (the three answers),
 // and member_details (name, phone, email, photo). The online-backup answer decides which file
 // holds member_details: the gym database, or the local-only file Litestream never copies (KTD13).
 import { consents, expiryDate, ledgersOf, memberDetails, members, statusOn } from "@jeyos/domain";
 import type { RegisterMember } from "@jeyos/shared";
+import { manilaDate } from "@jeyos/shared";
 import { and, asc, desc, eq } from "drizzle-orm";
 
+import { writeAudit } from "../audit/audit-log.ts";
 import type { SignedIn } from "../auth/sessions.ts";
 import type { GymDatabase, LocalOnlyDatabase } from "../db/client.ts";
 import { enteredNow } from "../db/record-columns.ts";
@@ -18,6 +21,33 @@ export interface Member {
   phone: string | null;
   email: string | null;
   hasPhoto: boolean;
+  // The newest consent answers (R8), so the member page shows what can be changed
+  onlineBackup: boolean;
+  reminders: boolean;
+}
+
+/**
+ * Writes the member_edit audit row for changed personal values, like ("phone", old, new), kept in
+ * audit_personal_values so an erasure can blank them (KTD9, R62). Call it inside the gym
+ * transaction, before changing the local-only file, so a failure there rolls this back too. Filed
+ * under the day of the edit: a member edit changes no report figure, so it never marks an earlier
+ * day's report as changed after closing (U11)
+ */
+export function auditMemberEdit(
+  gym: GymDatabase,
+  memberId: number,
+  by: Pick<SignedIn, "accountId" | "displayName">,
+  now: Date,
+  values: { field: string; before: string | null; after: string | null }[],
+): void {
+  writeAudit(gym, {
+    tableName: "member_details",
+    rowId: memberId,
+    action: "member_edit",
+    account: { id: by.accountId, displayName: by.displayName },
+    recordManilaDate: manilaDate(now),
+    personalValues: values.map((value) => ({ memberId, ...value })),
+  });
 }
 
 /**
@@ -76,7 +106,11 @@ export function registerMember(
  */
 export function findDetails(gym: GymDatabase, localOnly: LocalOnlyDatabase, id: number) {
   const member = gym
-    .select({ code: members.code, onlineBackup: consents.onlineBackup })
+    .select({
+      code: members.code,
+      onlineBackup: consents.onlineBackup,
+      reminders: consents.reminders,
+    })
     .from(members)
     .innerJoin(consents, eq(consents.memberId, members.id))
     .where(and(eq(members.id, id), eq(members.erased, false)))
@@ -94,7 +128,13 @@ export function findDetails(gym: GymDatabase, localOnly: LocalOnlyDatabase, id: 
   if (details === undefined) {
     return null;
   }
-  return { file, onlineBackup: member.onlineBackup, code: member.code!, details };
+  return {
+    file,
+    onlineBackup: member.onlineBackup,
+    reminders: member.reminders,
+    code: member.code!,
+    details,
+  };
 }
 
 /**
@@ -179,7 +219,7 @@ export function findMember(
   if (found === null) {
     return null;
   }
-  const { code, details } = found;
+  const { code, details, onlineBackup, reminders } = found;
   return {
     id,
     code,
@@ -187,5 +227,7 @@ export function findMember(
     phone: details.phone,
     email: details.email,
     hasPhoto: details.photoFileName !== null,
+    onlineBackup,
+    reminders,
   };
 }
