@@ -14,7 +14,7 @@ import type { GymDatabase, LocalOnlyDatabase } from "../db/client.ts";
 import { HttpError } from "../http/errors.ts";
 import { validateBody } from "../http/validate.ts";
 import { carryOverExpiry, expiryOf } from "../membership/ledger.ts";
-import { findMember, registerMember } from "./members.service.ts";
+import { findMember, registerMember, searchMembers } from "./members.service.ts";
 import type { Member } from "./members.service.ts";
 import { memberPhotoPath, PHOTO_MAX_BYTES, preparePhoto, saveMemberPhoto } from "./photos.ts";
 
@@ -29,7 +29,7 @@ function memberFrom(gym: GymDatabase, localOnly: LocalOnlyDatabase, request: Req
 }
 
 /**
- * POST /, GET /:id, GET /:id/qr.svg, POST /:id/photo, GET /:id/photo, and
+ * POST /, GET / (search by name), GET /:id, GET /:id/qr.svg, POST /:id/photo, GET /:id/photo, and
  * POST /:id/carried-over-expiry. photosDir is config.photosDir.
  */
 export function membersRouter(
@@ -56,6 +56,14 @@ export function membersRouter(
       response.status(201).json(member);
     },
   );
+
+  // Check-in by name (R16): GET /api/members?name=ana. Each member's expiry comes with them, so
+  // the desk sees who must renew before pressing "Check in"
+  router.get("/", allow("owner", "staff"), (request, response) => {
+    const { name } = request.query;
+    const found = typeof name === "string" ? searchMembers(gym, localOnly, name) : [];
+    response.json(found.map((member) => ({ ...member, expiresOn: expiryOf(gym, member.id) })));
+  });
 
   // expiresOn is worked out from the ledger on every read, never stored (KTD8)
   router.get("/:id", allow("owner", "staff"), (request, response) => {

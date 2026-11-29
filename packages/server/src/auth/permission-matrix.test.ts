@@ -41,6 +41,7 @@ const EXPECTED: Record<string, Access[]> = {
   "GET /api/devices/this": ["door"],
   // Member details are for the desk: never the door tablet (R42, R54) or a signed-out request
   "POST /api/members": ["owner", "staff"],
+  "GET /api/members": ["owner", "staff"],
   "GET /api/members/:id": ["owner", "staff"],
   "GET /api/members/:id/qr.svg": ["owner", "staff"],
   // Faces too: the door gets a photo only inside its own scan answer (U5)

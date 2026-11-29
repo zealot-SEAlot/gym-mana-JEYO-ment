@@ -101,6 +101,22 @@ describe("member routes", () => {
     });
   });
 
+  it("finds members by part of their name in either file, ignoring case, for check-in by name", async () => {
+    await register({ ...FORM, name: "Ana Cruz" });
+    // Declined the online backup, so her details are in the local-only file
+    await register({ ...FORM, name: "Diana Reyes", onlineBackup: false, reminders: false });
+    await register({ ...FORM, name: "Ben Santos" });
+    const erased = await register({ ...FORM, name: "Anabel Erased" });
+    sqlite.prepare("UPDATE members SET erased = 1, code = NULL WHERE id = ?").run(erased.body.id);
+
+    const found = (await (await call("GET", "/members?name=AN")).json()) as { name: string }[];
+
+    expect(found.map((member) => member.name)).toEqual(["Ana Cruz", "Ben Santos", "Diana Reyes"]);
+    expect(found[0]).toMatchObject({ hasPhoto: false, expiresOn: null });
+    expect(await (await call("GET", "/members?name=%20")).json()).toEqual([]);
+    expect(await (await call("GET", "/members")).json()).toEqual([]);
+  });
+
   it("refuses a member who doesn't agree to storing data on the gym PC, naming the checkbox", async () => {
     const { status, body } = await register({ ...FORM, storeOnGymPc: false });
 
