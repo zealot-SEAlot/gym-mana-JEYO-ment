@@ -48,6 +48,8 @@ const EXPECTED: Record<string, Access[]> = {
   "GET /api/members/:id/photo": ["owner", "staff"],
   // Making a member active without a payment is the owner's alone (R4, R44)
   "POST /api/members/:id/carried-over-expiry": ["owner"],
+  // The desk checks the day's takings; the door tablet never sees money (R27, R42)
+  "GET /api/payments": ["owner", "staff"],
   "GET /{*path}": ["anyone"],
 };
 
