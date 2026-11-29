@@ -5,16 +5,8 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 
 import { api } from "../api.ts";
-import { errorMessage, fieldErrorsOf, TextField } from "../forms.tsx";
+import { errorMessage, fieldErrorsOf, longDate, TextField } from "../forms.tsx";
 import type { FieldErrors } from "../forms.tsx";
-
-// "2026-10-30" as "October 30, 2026": a Manila calendar day, whatever time zone the device uses
-function longDate(day: string): string {
-  return new Date(`${day}T00:00:00+08:00`).toLocaleDateString("en-PH", {
-    dateStyle: "long",
-    timeZone: "Asia/Manila",
-  });
-}
 
 export function CarryOverExpiry({ memberId, name }: { memberId: number; name: string }) {
   const [expiresOn, setExpiresOn] = useState("");

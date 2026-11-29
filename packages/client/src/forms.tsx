@@ -31,6 +31,19 @@ export function errorMessage(error: unknown, words: Partial<Record<string, strin
   return "Something went wrong. Try again.";
 }
 
+/** "2026-10-30" as "October 30, 2026": a Manila calendar day, whatever time zone the device uses. */
+export function longDate(day: string): string {
+  return new Date(`${day}T00:00:00+08:00`).toLocaleDateString("en-PH", {
+    dateStyle: "long",
+    timeZone: "Asia/Manila",
+  });
+}
+
+/** Whole centavos as pesos to type into a price box, like 80050 as "800.50": no ₱ sign, no commas. */
+export function pesosText(centavos: number): string {
+  return `${String(Math.trunc(centavos / 100))}.${String(centavos % 100).padStart(2, "0")}`;
+}
+
 /**
  * Each field's messages, keyed by field name. The server's "invalid_request" details use the same
  * shape ({ fields: FieldErrors }), so a screen can show either one the same way.

@@ -16,6 +16,10 @@
   --line: #d4d4d8;
   --accent: #b91c1c;
   --error: #b91c1c;
+  /* Status colors (R10). Each sits beside its word, so color never carries status alone */
+  --active: #15803d;
+  --expiring: #b45309;
+  --expired: #b91c1c;
   font-family: system-ui, sans-serif;
   line-height: 1.5;
   color: var(--text);
@@ -31,6 +35,9 @@
     --line: #3f3f46;
     --accent: #f87171;
     --error: #fca5a5;
+    --active: #4ade80;
+    --expiring: #fbbf24;
+    --expired: #f87171;
   }
 }
 
@@ -61,6 +68,7 @@ label {
 }
 
 input,
+select,
 button {
   font: inherit;
   /* At least 44 pixels tall, so a finger can hit it on a phone */
@@ -256,6 +264,38 @@ input[type="checkbox"] {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
   gap: 1rem;
+}
+
+/* One member or plan per row, wrapping on a phone */
+.member-list,
+.plan-list {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+/* A colored dot before the status word (R10) */
+.status::before {
+  content: "";
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-right: 0.35rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.status-active {
+  color: var(--active);
+}
+
+.status-expiring_soon {
+  color: var(--expiring);
+}
+
+.status-expired {
+  color: var(--expired);
 }
 
 /* The member card on screen: credit-card size, with a cut line round it when printed */
