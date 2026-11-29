@@ -1,7 +1,6 @@
 // The membership ledger: what the expiry replay reads (KTD8, R47). U4 adds the owner's carried-over
 // dates (R44); U7 adds renewals. Nothing here stores an expiry date: expiryOf works it out each time.
-import { carriedOverExpiries, expiryDate, members } from "@jeyos/domain";
-import type { Ledger } from "@jeyos/domain";
+import { carriedOverExpiries, EMPTY_LEDGER, expiryDate, ledgersOf, members } from "@jeyos/domain";
 import Database from "better-sqlite3";
 import { and, eq } from "drizzle-orm";
 
@@ -60,17 +59,7 @@ export function carryOverExpiry(
   return "saved";
 }
 
-/** The member's non-voided ledger entries, for the expiry replay. U7 adds their renewals. */
-export function ledgerOf(gym: GymDatabase, memberId: number): Ledger {
-  const carriedOver = gym
-    .select({ expiresOn: carriedOverExpiries.expiresOn })
-    .from(carriedOverExpiries)
-    .where(and(eq(carriedOverExpiries.memberId, memberId), eq(carriedOverExpiries.voided, false)))
-    .get();
-  return { carriedOverExpiresOn: carriedOver?.expiresOn ?? null };
-}
-
 /** The member's last active day as a Manila date, or null when they have never been active. */
 export function expiryOf(gym: GymDatabase, memberId: number): string | null {
-  return expiryDate(ledgerOf(gym, memberId));
+  return expiryDate(ledgersOf(gym, { memberIds: [memberId] }).get(memberId) ?? EMPTY_LEDGER);
 }
