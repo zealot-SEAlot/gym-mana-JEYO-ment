@@ -1,5 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
+import { FAKE_CAMERA_VIDEO } from "./e2e/fake-camera.ts";
+
 const PORT = 4173;
 
 export default defineConfig({
@@ -12,7 +14,28 @@ export default defineConfig({
     // Keep a step-by-step recording of each failed test; open it with `npx playwright show-trace`
     trace: "retain-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // Writes the fake camera's video (U22) before any browser opens
+  globalSetup: "./e2e/fake-camera.ts",
+  projects: [
+    {
+      name: "chromium",
+      use: {
+        ...devices["Desktop Chrome"],
+        // Full Chromium in headless mode: the smaller headless-only build has no camera at all,
+        // not even a fake one
+        channel: "chromium",
+        // The door page may use the camera without anyone pressing "Allow"
+        permissions: ["camera"],
+        launchOptions: {
+          // A pretend camera that plays a member card's QR code (e2e/fake-camera.ts)
+          args: [
+            "--use-fake-device-for-media-stream",
+            `--use-file-for-fake-video-capture=${FAKE_CAMERA_VIDEO}`,
+          ],
+        },
+      },
+    },
+  ],
   webServer: {
     // Test the built page, the way the gym PC will serve it, not the development server
     command: `npm run build --workspace @jeyos/client && npm run preview --workspace @jeyos/client -- --port ${PORT} --strictPort`,

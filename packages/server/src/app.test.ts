@@ -68,6 +68,10 @@ describe("createApp", () => {
 
       expect(headers.get("content-security-policy")).toContain("default-src 'self'");
       expect(headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+      // WebAssembly for the door's QR reader, but still no script from anywhere else (KTD4)
+      expect(headers.get("content-security-policy")).toContain(
+        "script-src 'self' 'wasm-unsafe-eval';",
+      );
       expect(headers.get("strict-transport-security")).toBe("max-age=31536000");
       expect(headers.get("x-content-type-options")).toBe("nosniff");
       expect(headers.has("x-powered-by")).toBe(false);
