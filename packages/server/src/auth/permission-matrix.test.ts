@@ -59,6 +59,12 @@ const EXPECTED: Record<string, Access[]> = {
   // Door results show names and faces: signed-in desk sessions only, never the tablet (KTD10)
   "GET /api/desk-feed": ["owner", "staff"],
   "GET /api/desk-feed/today": ["owner", "staff"],
+  // Staff read plans and the day-pass price to take payments; changing them is the owner's alone (R4, R6)
+  "GET /api/plans": ["owner", "staff"],
+  "POST /api/plans": ["owner"],
+  "PATCH /api/plans/:id": ["owner"],
+  "GET /api/plans/day-pass-price": ["owner", "staff"],
+  "PATCH /api/plans/day-pass-price": ["owner"],
   "GET /{*path}": ["anyone"],
 };
 
