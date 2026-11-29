@@ -1,13 +1,19 @@
 // Stored limits on guessing (KTD5, U3 plan step 2): five tries per 15 minutes for each sign-in
-// name, and later each code and door device. The counts live in the rate_limits table, so
-// restarting the server doesn't hand out fresh tries.
+// name and code, and a per-minute limit on each door tablet's scans (U5). The counts live in the
+// rate_limits table, so restarting the server doesn't hand out fresh tries.
 import { rateLimits } from "@jeyos/domain";
-import { eq, lte, sql } from "drizzle-orm";
+import { and, eq, lte, sql } from "drizzle-orm";
 
 import type { GymDatabase } from "../db/client.ts";
 
-const MAX_TRIES = 5;
-const WINDOW_MS = 15 * 60_000;
+/** How many tries a key gets in one window. */
+export interface Limit {
+  maxTries: number;
+  windowMs: number;
+}
+
+// For guessing a password or a code. The longest window any key has, so ending these ends them all
+const GUESSES: Limit = { maxTries: 5, windowMs: 15 * 60_000 };
 
 /**
  * Uses up one try for key, like "sign-in:lee", and returns 0 to go ahead, or the seconds to wait.
@@ -15,15 +21,20 @@ const WINDOW_MS = 15 * 60_000;
  * ten guesses sent at once would otherwise all pass before the first failure was saved.
  * Call clearTries after a correct answer, so only wrong answers stay counted.
  */
-export function takeTry(db: GymDatabase, key: string, now: Date): number {
-  // Forget windows that have ended, this key's included. This also stops made-up sign-in names
-  // from piling up rows
-  const cutoff = new Date(now.getTime() - WINDOW_MS).toISOString();
-  db.delete(rateLimits).where(lte(rateLimits.windowStartedAt, cutoff)).run();
+export function takeTry(db: GymDatabase, key: string, now: Date, limit = GUESSES): number {
+  // Forget windows that have ended: every key's after the longest window, and this key's after
+  // its own. This also stops made-up sign-in names from piling up rows
+  const cutoff = (windowMs: number) => new Date(now.getTime() - windowMs).toISOString();
+  db.delete(rateLimits)
+    .where(lte(rateLimits.windowStartedAt, cutoff(GUESSES.windowMs)))
+    .run();
+  db.delete(rateLimits)
+    .where(and(eq(rateLimits.key, key), lte(rateLimits.windowStartedAt, cutoff(limit.windowMs))))
+    .run();
 
   const row = db.select().from(rateLimits).where(eq(rateLimits.key, key)).get();
-  if (row !== undefined && row.failedAttempts >= MAX_TRIES) {
-    const windowEnds = Date.parse(row.windowStartedAt) + WINDOW_MS;
+  if (row !== undefined && row.failedAttempts >= limit.maxTries) {
+    const windowEnds = Date.parse(row.windowStartedAt) + limit.windowMs;
     return Math.ceil((windowEnds - now.getTime()) / 1000);
   }
 
