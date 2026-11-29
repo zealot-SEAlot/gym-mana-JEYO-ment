@@ -9,8 +9,12 @@ import type { ReactNode } from "react";
 
 import { CheckInByName } from "../desk/CheckInByName.tsx";
 import { DoorFeed } from "../desk/DoorFeed.tsx";
+import { ExpiringSoon } from "../desk/ExpiringSoon.tsx";
+import { MemberList } from "../desk/MemberList.tsx";
 import { RegisterMemberPage } from "../desk/RegisterMemberPage.tsx";
+import { RenewPage } from "../desk/RenewPage.tsx";
 import { DevicesPage } from "../owner/DevicesPage.tsx";
+import { PlansPage } from "../owner/PlansPage.tsx";
 import { StaffPage } from "../owner/StaffPage.tsx";
 
 export type ScreenGroup = "desk" | "owner";
@@ -51,6 +55,18 @@ export const SCREENS: readonly Screen[] = [
     group: "desk",
     element: <RegisterMemberPage />,
   },
+  // Every member with a status color and word (R10), and the expiring-soon list (R12)
+  { path: "/desk/members", label: "Members", group: "desk", element: <MemberList /> },
+  {
+    path: "/desk/expiring-soon",
+    label: "Expiring soon",
+    group: "desk",
+    element: <ExpiringSoon />,
+  },
+  // Opened from a member's Renew link, as /desk/renew?member=12 (F3)
+  { path: "/desk/renew", label: "Renew", group: "desk", element: <RenewPage /> },
+  // Plans and the day-pass price are the owner's alone (R4, R6)
+  { path: "/owner/plans", label: "Plans and prices", group: "owner", element: <PlansPage /> },
   { path: "/owner/staff", label: "Staff", group: "owner", element: <StaffPage /> },
   // Members from the logbook, with their expiry carried over (R44). Owner only: staff can't make a
   // member active without a payment (R4)
