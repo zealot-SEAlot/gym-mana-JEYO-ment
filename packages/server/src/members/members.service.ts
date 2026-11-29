@@ -2,9 +2,9 @@
 // A member is three rows: members (the code, no personal data), consents (the three answers),
 // and member_details (name, phone, email, photo). The online-backup answer decides which file
 // holds member_details: the gym database, or the local-only file Litestream never copies (KTD13).
-import { consents, memberDetails, members } from "@jeyos/domain";
+import { consents, expiryDate, ledgersOf, memberDetails, members, statusOn } from "@jeyos/domain";
 import type { RegisterMember } from "@jeyos/shared";
-import { and, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 
 import type { SignedIn } from "../auth/sessions.ts";
 import type { GymDatabase, LocalOnlyDatabase } from "../db/client.ts";
@@ -132,6 +132,41 @@ export function searchMembers(
     )
     .sort((a, b) => a.name.localeCompare(b.name))
     .slice(0, 20);
+}
+
+/**
+ * Every member who isn't erased, with their name, expiry, and status on a Manila day (R10, R12),
+ * by name. Each name comes from the file the member's newest backup answer points at (KTD13).
+ * asOf limits it to what had happened by that day (domain ledgersOf), so an earlier day's
+ * expiring-soon list shows what that day showed.
+ */
+export function listMembers(gym: GymDatabase, localOnly: LocalOnlyDatabase, manilaDay: string) {
+  const ledgers = ledgersOf(gym, { asOf: manilaDay });
+  // Oldest answer first, so the newest one is the last set (R8)
+  const backup = new Map<number, boolean>();
+  for (const { memberId, onlineBackup } of gym
+    .select({ memberId: consents.memberId, onlineBackup: consents.onlineBackup })
+    .from(consents)
+    .orderBy(asc(consents.id))
+    .all()) {
+    backup.set(memberId, onlineBackup);
+  }
+  const namesIn = (file: GymDatabase) =>
+    new Map(
+      file
+        .select({ memberId: memberDetails.memberId, name: memberDetails.name })
+        .from(memberDetails)
+        .all()
+        .map(({ memberId, name }) => [memberId, name]),
+    );
+  const names = { gym: namesIn(gym), localOnly: namesIn(localOnly) };
+  return [...ledgers]
+    .map(([id, ledger]) => {
+      const expiresOn = expiryDate(ledger);
+      const name = (backup.get(id) === true ? names.gym : names.localOnly).get(id);
+      return { id, name: name ?? "", expiresOn, status: statusOn(expiresOn, manilaDay) };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
 }
 
 /** A member with their details, or null for an id that doesn't exist or was erased (R62). */
