@@ -6,4 +6,13 @@ export {
   type MemberOnDay,
   shortenedScan,
 } from "./checkins/rules.ts";
-export { expiryDate, isActiveOn, type Ledger } from "./membership/expiry.ts";
+export {
+  EMPTY_LEDGER,
+  expiryDate,
+  isActiveOn,
+  type Ledger,
+  type LedgerRenewal,
+} from "./membership/expiry.ts";
+export { type GymReader, ledgersOf } from "./membership/ledgers.ts";
+export { statusOn } from "./membership/status.ts";
+export { membershipSection } from "./reports/membership-section.ts";

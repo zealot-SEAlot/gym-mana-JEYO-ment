@@ -41,6 +41,7 @@ const EXPECTED: Record<string, Access[]> = {
   "GET /api/devices/this": ["door"],
   // Member details are for the desk: never the door tablet (R42, R54) or a signed-out request
   "POST /api/members": ["owner", "staff"],
+  // Check-in by name (R16), and the member list with each status color (R10, R12)
   "GET /api/members": ["owner", "staff"],
   "GET /api/members/:id": ["owner", "staff"],
   "GET /api/members/:id/qr.svg": ["owner", "staff"],
@@ -59,6 +60,14 @@ const EXPECTED: Record<string, Access[]> = {
   // Door results show names and faces: signed-in desk sessions only, never the tablet (KTD10)
   "GET /api/desk-feed": ["owner", "staff"],
   "GET /api/desk-feed/today": ["owner", "staff"],
+  // Staff read plans and the day-pass price to take payments; changing them is the owner's alone (R4, R6)
+  "GET /api/plans": ["owner", "staff"],
+  "POST /api/plans": ["owner"],
+  "PATCH /api/plans/:id": ["owner"],
+  "GET /api/plans/day-pass-price": ["owner", "staff"],
+  "PATCH /api/plans/day-pass-price": ["owner"],
+  // Staff take renewals at the desk; voids and back-entries come with U12 and U13 (KTD19)
+  "POST /api/renewals": ["owner", "staff"],
   "GET /{*path}": ["anyone"],
 };
 

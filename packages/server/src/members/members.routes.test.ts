@@ -94,6 +94,7 @@ describe("member routes", () => {
       hasPhoto: false,
       // No carried-over date or renewal yet, so never active
       expiresOn: null,
+      status: "expired",
     });
     // Lee's name is copied onto the member row (R50)
     expect(sqlite.prepare("SELECT entered_by_name FROM members").get()).toEqual({
@@ -112,9 +113,26 @@ describe("member routes", () => {
     const found = (await (await call("GET", "/members?name=AN")).json()) as { name: string }[];
 
     expect(found.map((member) => member.name)).toEqual(["Ana Cruz", "Ben Santos", "Diana Reyes"]);
-    expect(found[0]).toMatchObject({ hasPhoto: false, expiresOn: null });
+    // Each one comes with its status too, so the desk sees who must renew first (R10)
+    expect(found[0]).toMatchObject({ hasPhoto: false, expiresOn: null, status: "expired" });
+    // A blank name finds nobody; no name at all is the whole member list (next test)
     expect(await (await call("GET", "/members?name=%20")).json()).toEqual([]);
-    expect(await (await call("GET", "/members")).json()).toEqual([]);
+  });
+
+  it("lists members with each status, for today or an earlier day", async () => {
+    const { body } = await register();
+
+    const today = await call("GET", "/members");
+    expect(today.status).toBe(200);
+    expect(await today.json()).toEqual([
+      { id: body.id, name: "Ana Cruz", expiresOn: null, status: "expired" },
+    ]);
+    // Before anyone registered, the list was empty
+    expect(await (await call("GET", "/members?date=2020-01-01")).json()).toEqual([]);
+    expect(await (await call("GET", "/members?date=yesterday")).json()).toEqual({
+      error: "invalid_request",
+      details: { fields: { date: ["Enter a date like 2026-11-24"] } },
+    });
   });
 
   it("refuses a member who doesn't agree to storing data on the gym PC, naming the checkbox", async () => {

@@ -1,9 +1,10 @@
 // The desk's member routes (R8, R9, U4), mounted at /api/members. Owner and staff both register
 // members; nobody else may see member data, so the door tablet and signed-out requests are refused.
 // U8 adds edits, photo replacement, and erasure.
-import { carryOverExpirySchema, registerMemberSchema } from "@jeyos/shared";
+import { statusOn } from "@jeyos/domain";
+import { carryOverExpirySchema, manilaDate, registerMemberSchema } from "@jeyos/shared";
 import type { RegisterMember } from "@jeyos/shared";
-import type { z } from "zod";
+import { z } from "zod";
 import express from "express";
 import type { Request, Router } from "express";
 import { renderSVG } from "uqr";
@@ -14,7 +15,7 @@ import type { GymDatabase, LocalOnlyDatabase } from "../db/client.ts";
 import { HttpError } from "../http/errors.ts";
 import { validateBody } from "../http/validate.ts";
 import { carryOverExpiry, expiryOf } from "../membership/ledger.ts";
-import { findMember, registerMember, searchMembers } from "./members.service.ts";
+import { findMember, listMembers, registerMember, searchMembers } from "./members.service.ts";
 import type { Member } from "./members.service.ts";
 import { memberPhotoPath, PHOTO_MAX_BYTES, preparePhoto, saveMemberPhoto } from "./photos.ts";
 
@@ -28,8 +29,16 @@ function memberFrom(gym: GymDatabase, localOnly: LocalOnlyDatabase, request: Req
   return member;
 }
 
+// ?name=ana searches for check-in by name. Without a name, ?date=2026-11-24 is a Manila date for
+// the whole list, or nothing for today
+const listQuery = z.object({
+  name: z.string().optional(),
+  date: z.iso.date("Enter a date like 2026-11-24").optional(),
+});
+
 /**
- * POST /, GET / (search by name), GET /:id, GET /:id/qr.svg, POST /:id/photo, GET /:id/photo, and
+ * POST /, GET / (search by ?name=, or the whole list for ?date=), GET /:id, GET /:id/qr.svg,
+ * POST /:id/photo, GET /:id/photo, and
  * POST /:id/carried-over-expiry. photosDir is config.photosDir.
  */
 export function membersRouter(
@@ -57,18 +66,37 @@ export function membersRouter(
     },
   );
 
-  // Check-in by name (R16): GET /api/members?name=ana. Each member's expiry comes with them, so
-  // the desk sees who must renew before pressing "Check in"
   router.get("/", allow("owner", "staff"), (request, response) => {
-    const { name } = request.query;
-    const found = typeof name === "string" ? searchMembers(gym, localOnly, name) : [];
-    response.json(found.map((member) => ({ ...member, expiresOn: expiryOf(gym, member.id) })));
+    const query = listQuery.safeParse(request.query);
+    if (!query.success) {
+      // The same answer validateBody gives a wrong body
+      throw new HttpError(400, "invalid_request", {
+        fields: z.flattenError(query.error).fieldErrors,
+      });
+    }
+    const today = manilaDate(new Date());
+    // Check-in by name (R16): GET /api/members?name=ana, at most 20. Each member's expiry and
+    // status come with them, so the desk sees who must renew before pressing "Check in"
+    if (query.data.name !== undefined) {
+      const found = searchMembers(gym, localOnly, query.data.name);
+      response.json(
+        found.map((member) => {
+          const expiresOn = expiryOf(gym, member.id);
+          return { ...member, expiresOn, status: statusOn(expiresOn, today) };
+        }),
+      );
+      return;
+    }
+    // The member list with each status (R10, R12). ?date= shows an earlier Manila day as it was
+    // then; without it, today
+    response.json(listMembers(gym, localOnly, query.data.date ?? today));
   });
 
-  // expiresOn is worked out from the ledger on every read, never stored (KTD8)
+  // expiresOn and status are worked out from the ledger on every read, never stored (KTD8)
   router.get("/:id", allow("owner", "staff"), (request, response) => {
     const member = memberFrom(gym, localOnly, request);
-    response.json({ ...member, expiresOn: expiryOf(gym, member.id) });
+    const expiresOn = expiryOf(gym, member.id);
+    response.json({ ...member, expiresOn, status: statusOn(expiresOn, manilaDate(new Date())) });
   });
 
   // The card's QR code as a picture (R9). Error correction M still reads with a scratched or
