@@ -4,7 +4,6 @@
 // bananas, and eggs have no stock count, so a shake takes nothing from stock (R25).
 import {
   addOns,
-  lineTotalCentavos,
   members,
   products,
   saleLineAddOns,
@@ -12,7 +11,7 @@ import {
   sales,
   stockMovements,
 } from "@jeyos/domain";
-import { stockWarning } from "@jeyos/shared";
+import { lineTotalCentavos, stockWarning } from "@jeyos/shared";
 import type { Sale, SaleLine } from "@jeyos/shared";
 import { and, eq, inArray } from "drizzle-orm";
 

@@ -49,6 +49,7 @@ export {
   addProductSchema,
   CORRECTION_REASONS,
   type CorrectionReason,
+  lineTotalCentavos,
   PRODUCT_KINDS,
   type Restock,
   restockSchema,

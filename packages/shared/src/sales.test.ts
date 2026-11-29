@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import {
   addProductSchema,
+  lineTotalCentavos,
   restockSchema,
   saleSchema,
   stockCorrectionSchema,
@@ -32,6 +33,22 @@ describe("stockWarning", () => {
     expect(stockWarning(1, 5)).toBe("low_stock");
     expect(stockWarning(0, 5)).toBe("out_of_stock");
     expect(stockWarning(-1, 5)).toBe("out_of_stock");
+  });
+});
+
+describe("lineTotalCentavos", () => {
+  it("charges every unit its price plus each add-on", () => {
+    // Two shakes at ₱120 with banana (₱15) and egg (₱12.50)
+    expect(
+      lineTotalCentavos({
+        quantity: 2,
+        unitPriceCentavos: 12000,
+        addOnPricesCentavos: [1500, 1250],
+      }),
+    ).toBe(29500);
+    expect(
+      lineTotalCentavos({ quantity: 3, unitPriceCentavos: 4500, addOnPricesCentavos: [] }),
+    ).toBe(13500);
   });
 });
 

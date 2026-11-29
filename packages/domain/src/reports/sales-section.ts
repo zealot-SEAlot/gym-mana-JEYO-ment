@@ -2,7 +2,7 @@
 // U11's report, and for the gym PC's publish job (KTD13), which runs these same queries.
 // Everything is worked out from the stored records each time, never from stored totals, so a void
 // or a back-entry changes the day it belongs to without anyone fixing a total by hand (R61).
-import { stockWarning } from "@jeyos/shared";
+import { lineTotalCentavos, stockWarning } from "@jeyos/shared";
 import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 
@@ -11,20 +11,6 @@ import { stockMovements } from "../schema/stock.ts";
 
 /** Any synchronous Drizzle database: the gym PC's file, or the publish job's copy of it. */
 export type ReadDatabase = BaseSQLiteDatabase<"sync", unknown>;
-
-/**
- * What one sale line costs: each unit at its price when sold, plus every add-on chosen for it,
- * which applies to every unit on the line (block 6). The sale saves this as its payment (U10), and
- * the report adds it up again here, so the two always agree.
- */
-export function lineTotalCentavos(line: {
-  quantity: number;
-  unitPriceCentavos: number;
-  addOnPricesCentavos: readonly number[];
-}): number {
-  const addOns = line.addOnPricesCentavos.reduce((sum, price) => sum + price, 0);
-  return line.quantity * (line.unitPriceCentavos + addOns);
-}
 
 /**
  * Each shelf item's stock count at the end of a Manila day: the sum of its movements up to that

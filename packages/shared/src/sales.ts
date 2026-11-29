@@ -31,6 +31,20 @@ export function stockWarning(
   return stockCount <= lowStockLevel ? "low_stock" : null;
 }
 
+/**
+ * What one sale line costs: each unit at its price when sold, plus every add-on chosen for it,
+ * which applies to every unit on the line (block 6). The server saves this as the sale's payment, the
+ * daily report adds it up again, and the sale screen shows it, so all three always agree.
+ */
+export function lineTotalCentavos(line: {
+  quantity: number;
+  unitPriceCentavos: number;
+  addOnPricesCentavos: readonly number[];
+}): number {
+  const addOns = line.addOnPricesCentavos.reduce((sum, price) => sum + price, 0);
+  return line.quantity * (line.unitPriceCentavos + addOns);
+}
+
 // A price or amount typed as pesos, like "85" or "85.50". It stays text, so the screen can send
 // its own checked result and the server checks it again the same way; the server turns it into
 // centavos with pesosToCentavos (KTD7)

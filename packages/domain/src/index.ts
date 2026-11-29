@@ -18,7 +18,6 @@ export { statusOn } from "./membership/status.ts";
 export { membershipSection } from "./reports/membership-section.ts";
 export {
   coachingSessionsOf,
-  lineTotalCentavos,
   type ProductSales,
   type ReadDatabase,
   salesSection,
