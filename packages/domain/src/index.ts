@@ -15,3 +15,4 @@ export {
 } from "./membership/expiry.ts";
 export { type GymReader, ledgersOf } from "./membership/ledgers.ts";
 export { statusOn } from "./membership/status.ts";
+export { membershipSection } from "./reports/membership-section.ts";
