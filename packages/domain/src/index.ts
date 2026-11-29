@@ -20,6 +20,7 @@ export {
 export { type GymReader, ledgersOf } from "./membership/ledgers.ts";
 export { statusOn } from "./membership/status.ts";
 export { membershipSection } from "./reports/membership-section.ts";
+export { paymentsOn } from "./reports/payments-section.ts";
 export {
   coachingSessionsOf,
   type ProductSales,
