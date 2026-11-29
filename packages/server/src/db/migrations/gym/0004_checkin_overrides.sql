@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX `check_ins_one_override_per_rejection` ON `check_ins` (`overridden_rejection_id`) WHERE voided = 0;

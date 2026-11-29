@@ -10,6 +10,7 @@ import { allow, requireEveryRouteDeclared } from "./auth/guard.ts";
 import { setupRouter } from "./auth/setup.ts";
 import { loadSession, signInRouter } from "./auth/sign-in.ts";
 import { staffRouter } from "./auth/staff.ts";
+import { checkInsRouter } from "./checkins/checkin.routes.ts";
 import type { GymDatabase, LocalOnlyDatabase } from "./db/client.ts";
 import { errorHandler, HttpError } from "./http/errors.ts";
 import { noStore, securityHeaders } from "./http/security-headers.ts";
@@ -58,6 +59,7 @@ export function createApp({
   api.use("/devices", devicesRouter(db));
   api.use("/members", membersRouter(db, localOnlyDb, photosDir));
   api.use("/payments", paymentsRouter(db));
+  api.use("/check-ins", checkInsRouter(db, localOnlyDb, photosDir));
   api.use(() => {
     throw new HttpError(404, "not_found");
   });

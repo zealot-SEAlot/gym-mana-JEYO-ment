@@ -6,6 +6,9 @@ import type { RequestHandler } from "express";
 // for the door scan page (KTD4), and U4 adds what the member photo camera needs
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
+  // data: pictures too: the door's scan answer carries the member's photo inside it, since the
+  // tablet may not open photo routes (U5, R42). A picture can't run code or send anything out
+  "img-src 'self' data:",
   "base-uri 'none'",
   "object-src 'none'",
   "form-action 'self'",

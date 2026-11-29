@@ -97,6 +97,43 @@ export function findDetails(gym: GymDatabase, localOnly: LocalOnlyDatabase, id: 
   return { file, onlineBackup: member.onlineBackup, code: member.code!, details };
 }
 
+/**
+ * Members whose name contains the typed text, ignoring case, for check-in by name (R16), sorted
+ * by name, at most 20. Names live in two files, so both are read; findMember then keeps only the
+ * row each member's newest backup answer points at, and leaves out erased members.
+ * ponytail: reads every name, which takes a moment at the hundreds of members the gym has (plan,
+ * Dependencies); a search index waits until the member list is in the thousands
+ */
+export function searchMembers(
+  gym: GymDatabase,
+  localOnly: LocalOnlyDatabase,
+  text: string,
+): Member[] {
+  const wanted = text.trim().toLocaleLowerCase();
+  if (wanted === "") {
+    return [];
+  }
+  const ids = new Set(
+    [gym, localOnly]
+      .flatMap((file) =>
+        file
+          .select({ memberId: memberDetails.memberId, name: memberDetails.name })
+          .from(memberDetails)
+          .all(),
+      )
+      .filter((row) => row.name.toLocaleLowerCase().includes(wanted))
+      .map((row) => row.memberId),
+  );
+  return [...ids]
+    .map((id) => findMember(gym, localOnly, id))
+    .filter(
+      (member): member is Member =>
+        member !== null && member.name.toLocaleLowerCase().includes(wanted),
+    )
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .slice(0, 20);
+}
+
 /** A member with their details, or null for an id that doesn't exist or was erased (R62). */
 export function findMember(
   gym: GymDatabase,

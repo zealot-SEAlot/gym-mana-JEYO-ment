@@ -143,7 +143,11 @@ describe("database rules", () => {
 
   it("check_ins: once per day per member, one door entry per pass, door and desk kept apart", () => {
     expect(rules(checkIns)).toEqual({
-      uniqueIndexes: ["check_ins_member_once_per_day", "check_ins_pass_once"],
+      uniqueIndexes: [
+        "check_ins_member_once_per_day",
+        "check_ins_one_override_per_rejection",
+        "check_ins_pass_once",
+      ],
       checks: [
         "check_ins_entry_mode",
         "check_ins_kind",

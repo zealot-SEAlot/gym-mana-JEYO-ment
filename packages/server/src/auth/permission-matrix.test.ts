@@ -41,6 +41,7 @@ const EXPECTED: Record<string, Access[]> = {
   "GET /api/devices/this": ["door"],
   // Member details are for the desk: never the door tablet (R42, R54) or a signed-out request
   "POST /api/members": ["owner", "staff"],
+  "GET /api/members": ["owner", "staff"],
   "GET /api/members/:id": ["owner", "staff"],
   "GET /api/members/:id/qr.svg": ["owner", "staff"],
   // Faces too: the door gets a photo only inside its own scan answer (U5)
@@ -50,6 +51,11 @@ const EXPECTED: Record<string, Access[]> = {
   "POST /api/members/:id/carried-over-expiry": ["owner"],
   // The desk checks the day's takings; the door tablet never sees money (R27, R42)
   "GET /api/payments": ["owner", "staff"],
+  // The one route the door tablet may write to (R42, R54); staff check in at the desk instead
+  "POST /api/check-ins/scan": ["door"],
+  // Check-in by name and "Check in anyway" are the desk's (R16)
+  "POST /api/check-ins": ["owner", "staff"],
+  "POST /api/check-ins/overrides": ["owner", "staff"],
   "GET /{*path}": ["anyone"],
 };
 
