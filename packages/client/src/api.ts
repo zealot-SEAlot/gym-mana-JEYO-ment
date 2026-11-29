@@ -41,6 +41,8 @@ export function setSignedOutHandler(handler: () => void): void {
 
 export interface ApiOptions {
   method?: "GET" | "POST" | "PATCH" | "DELETE";
+  // Sent as JSON, except a Blob (a picked or taken photo), which is sent as its own bytes with its
+  // own type, because the photo route reads the picture itself as the body (U4b)
   body?: unknown;
   // True when a person caused this request: a click, a typed search, a saved form, opening a
   // screen. False for automatic reloads, which must never keep a session alive (R52, KTD10).
@@ -55,7 +57,8 @@ export interface ApiOptions {
  */
 export async function api<T>(path: string, options: ApiOptions): Promise<T> {
   const headers: Record<string, string> = {};
-  if (options.body !== undefined) {
+  const isFile = options.body instanceof Blob;
+  if (options.body !== undefined && !isFile) {
     headers["Content-Type"] = "application/json";
   }
   if (csrfToken !== null) {
@@ -70,7 +73,12 @@ export async function api<T>(path: string, options: ApiOptions): Promise<T> {
     response = await fetch(`/api${path}`, {
       method: options.method ?? "GET",
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      // fetch sets a Blob's Content-Type from the file itself
+      body: isFile
+        ? (options.body as Blob)
+        : options.body === undefined
+          ? undefined
+          : JSON.stringify(options.body),
     });
   } catch {
     // fetch rejects only when no answer came back: the gym PC is off or the Wi-Fi dropped

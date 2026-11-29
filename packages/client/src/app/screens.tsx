@@ -7,6 +7,7 @@
 import type { AccountRole } from "@jeyos/shared";
 import type { ReactNode } from "react";
 
+import { RegisterMemberPage } from "../desk/RegisterMemberPage.tsx";
 import { DevicesPage } from "../owner/DevicesPage.tsx";
 import { StaffPage } from "../owner/StaffPage.tsx";
 
@@ -39,6 +40,20 @@ export function screensFor(role: AccountRole, screens: readonly Screen[]): Scree
 }
 
 export const SCREENS: readonly Screen[] = [
+  {
+    path: "/desk/register",
+    label: "Register member",
+    group: "desk",
+    element: <RegisterMemberPage />,
+  },
   { path: "/owner/staff", label: "Staff", group: "owner", element: <StaffPage /> },
+  // Members from the logbook, with their expiry carried over (R44). Owner only: staff can't make a
+  // member active without a payment (R4)
+  {
+    path: "/owner/existing-member",
+    label: "Add existing member",
+    group: "owner",
+    element: <RegisterMemberPage existingMember />,
+  },
   { path: "/owner/devices", label: "Devices", group: "owner", element: <DevicesPage /> },
 ];
