@@ -1,4 +1,5 @@
 // Every peso the gym takes: memberships, day passes, and sales (R27, KTD19). Built in U6.
+import { PAYMENT_METHODS } from "@jeyos/shared";
 import { sql } from "drizzle-orm";
 import { check, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
@@ -6,9 +7,6 @@ import { recordChecks, recordColumns } from "./record-columns.ts";
 
 // What the payment was for. Coaching is sold as a menu item, so it is a sale (schema session, block 6)
 export const PAYMENT_KINDS = ["membership", "day_pass", "sale"] as const;
-
-// Cash, or an e-wallet: GCash or Maya (R27, block 4). The report's e-wallet total is every method but cash
-export const PAYMENT_METHODS = ["cash", "gcash", "maya"] as const;
 
 export const payments = sqliteTable(
   "payments",
@@ -19,6 +17,8 @@ export const payments = sqliteTable(
     kind: text("kind", { enum: PAYMENT_KINDS }).notNull(),
     // Whole centavos, never a decimal (KTD7)
     amountCentavos: integer("amount_centavos").notNull(),
+    // Cash, or an e-wallet: GCash or Maya (R27, block 4). The report's e-wallet total is every
+    // method but cash. The names live in @jeyos/shared, so the payment forms use them too
     method: text("method", { enum: PAYMENT_METHODS }).notNull(),
     // The e-wallet reference number exactly as staff typed it. Empty for cash
     referenceNumber: text("reference_number"),

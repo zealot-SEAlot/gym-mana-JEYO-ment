@@ -18,6 +18,7 @@ export {
 export { ACCOUNT_ROLES, type AccountRole } from "./roles.ts";
 export { formatCentavos, pesosToCentavos } from "./money.ts";
 export { passwordSchema } from "./password.ts";
+export { type Payment, PAYMENT_METHODS, type PaymentMethod, paymentSchema } from "./payments.ts";
 export { recoverySchema, setupSchema } from "./setup.ts";
 export { signInSchema } from "./sign-in.ts";
 export { addPlanLength, manilaDate, PLAN_LENGTH_UNITS, type PlanLengthUnit } from "./time.ts";
