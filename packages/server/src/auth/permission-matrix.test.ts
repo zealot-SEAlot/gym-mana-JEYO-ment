@@ -68,6 +68,18 @@ const EXPECTED: Record<string, Access[]> = {
   "PATCH /api/plans/day-pass-price": ["owner"],
   // Staff take renewals at the desk; voids and back-entries come with U12 and U13 (KTD19)
   "POST /api/renewals": ["owner", "staff"],
+  // The desk rings up sales; the door tablet never sees money (R27, R42)
+  "GET /api/sales/catalog": ["owner", "staff"],
+  "POST /api/sales": ["owner", "staff"],
+  // The product list, restocks with what the gym paid, and stock corrections are the owner's
+  // alone (R4, R22, R26, R63): staff can't change a price or hide a missing item
+  "POST /api/sales/products": ["owner"],
+  "PATCH /api/sales/products/:id": ["owner"],
+  "POST /api/sales/add-ons": ["owner"],
+  "PATCH /api/sales/add-ons/:id": ["owner"],
+  "GET /api/sales/restocks": ["owner"],
+  "POST /api/sales/restocks": ["owner"],
+  "POST /api/sales/stock-corrections": ["owner"],
   "GET /{*path}": ["anyone"],
 };
 
