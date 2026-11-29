@@ -20,6 +20,10 @@ export function errorMessage(error: unknown, words: Partial<Record<string, strin
       const minutes = Math.ceil((error.retryAfterSeconds ?? 60) / 60);
       return `Too many wrong tries. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`;
     }
+    // Any screen that saves a record can meet the clock guard (KTD7, R56)
+    if (error.code === "clock_behind") {
+      return "The gym PC's clock is earlier than the last saved record, so nothing was saved. Ask the owner to check the PC's date and time.";
+    }
     if (error.code === "server_unreachable") {
       return "Can't reach the gym PC. Check that it is on and that this device is on the gym Wi-Fi.";
     }

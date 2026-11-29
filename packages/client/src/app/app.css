@@ -45,6 +45,16 @@ form {
   max-width: 24rem;
 }
 
+/* Margins inside a grid don't collapse, so a heading's and a paragraph's margins would add to the
+   gap. The gap alone spaces the rows; the first row keeps its top margin */
+form > * {
+  margin-bottom: 0;
+}
+
+form > * + * {
+  margin-top: 0;
+}
+
 label {
   display: grid;
   gap: 0.25rem;
@@ -182,10 +192,100 @@ body > #root > main,
   overflow-wrap: anywhere;
 }
 
+/* Consent tick boxes: the box beside its sentence, not above it */
+.consent {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+}
+
+.checkbox {
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 0.75rem;
+}
+
+input[type="checkbox"] {
+  /* Big enough for a finger, without the text fields' 44-pixel height and padding */
+  width: 1.5rem;
+  height: 1.5rem;
+  min-height: 0;
+  margin: 0;
+}
+
+.member-photo {
+  display: block;
+  max-width: 12rem;
+  border-radius: 0.375rem;
+}
+
 .sections {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
   gap: 1rem;
+}
+
+/* The member card on screen: credit-card size, with a cut line round it when printed */
+.member-card {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  width: 85.6mm;
+  height: 54mm;
+  padding: 3mm;
+  border: 1px solid var(--line);
+  border-radius: 3mm;
+  /* White behind the QR code even in dark mode, so a phone can read it off the screen */
+  color: #1a1a1a;
+  background: #ffffff;
+}
+
+.member-card p {
+  margin: 0;
+  text-align: center;
+}
+
+.member-card-gym {
+  font-size: 9pt;
+  font-weight: 700;
+}
+
+.member-card-qr {
+  height: 34mm;
+  /* Square, and crisp at any size: the QR picture is drawn as SVG */
+  aspect-ratio: 1;
+}
+
+.member-card-name {
+  font-size: 11pt;
+  font-weight: 700;
+}
+
+/* Printing from the card's screen prints only the card, at its real size, top left of the page */
+@media print {
+  @page {
+    margin: 10mm;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .member-card,
+  .member-card * {
+    visibility: visible;
+  }
+
+  .member-card {
+    position: absolute;
+    top: 0;
+    left: 0;
+    border-color: #999999;
+  }
 }
 
 @media (max-width: 639px) {

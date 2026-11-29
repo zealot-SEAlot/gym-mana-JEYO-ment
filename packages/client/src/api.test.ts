@@ -35,6 +35,16 @@ describe("api", () => {
     expect(fetchMock.mock.calls[0]?.[1]?.method).toBe("GET");
   });
 
+  it("sends a photo as its own bytes, not as JSON", async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+    const photo = new Blob(["jpeg bytes"], { type: "image/jpeg" });
+
+    await api("/members/1/photo", { method: "POST", body: photo, userStarted: true });
+
+    expect(fetchMock.mock.calls[0]?.[1]?.body).toBe(photo);
+    expect(sentHeaders()).not.toHaveProperty("Content-Type");
+  });
+
   it("marks a request the user started, and leaves an automatic reload unmarked", async () => {
     fetchMock.mockResolvedValue(json(200, {}));
     await api("/staff", { userStarted: true });

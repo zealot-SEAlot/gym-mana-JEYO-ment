@@ -50,6 +50,13 @@ describe("registerMemberSchema", () => {
     });
   });
 
+  // The desk screen checks the form with this schema and sends what it returns; the server then
+  // checks that again. So the schema must accept its own output, blank email (null) included
+  it.each([[""], [" Ana@Example.com "]])("accepts its own output for the email %j", (email) => {
+    const checked = registerMemberSchema.parse({ ...form, email });
+    expect(registerMemberSchema.parse(checked)).toEqual(checked);
+  });
+
   it("refuses a member who doesn't agree to storing data on the gym PC", () => {
     expect(errorsFor({ storeOnGymPc: false })).toEqual({
       storeOnGymPc: ["The member must agree to this to register"],
