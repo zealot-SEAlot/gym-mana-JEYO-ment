@@ -3,8 +3,8 @@
 // amount: the server works it out from the product and add-on prices (R4).
 import { z } from "zod";
 
-import { pesosToCentavos } from "./money.ts";
 import { paymentSchema } from "./payments.ts";
+import { priceSchema } from "./plans.ts";
 
 // sealed: an item on the shelf with a stock count, like an energy drink. menu: made or given at
 // the desk with no stock count, like a shake or coaching (schema session, block 6). Here in shared
@@ -45,20 +45,9 @@ export function lineTotalCentavos(line: {
   return line.quantity * (line.unitPriceCentavos + addOns);
 }
 
-// A price or amount typed as pesos, like "85" or "85.50". It stays text, so the screen can send
-// its own checked result and the server checks it again the same way; the server turns it into
-// centavos with pesosToCentavos (KTD7)
-const pesosSchema = z
-  .string()
-  .trim()
-  .refine((typed) => {
-    try {
-      pesosToCentavos(typed);
-      return true;
-    } catch {
-      return false;
-    }
-  }, "Type an amount like 85 or 85.50");
+// Prices and amounts use U7's priceSchema: pesos typed as text, like "85" or "85.50", and more
+// than ₱0. It stays text, so the screen can send its own checked result and the server checks it
+// again the same way; the server turns it into centavos with pesosToCentavos (KTD7)
 
 const nameSchema = z.string().trim().min(1, "Enter a name").max(60, "Use at most 60 characters");
 
@@ -75,7 +64,7 @@ export const addProductSchema = z
   .object({
     name: nameSchema,
     kind: z.enum(PRODUCT_KINDS, "Choose a shelf item or a menu item"),
-    price: pesosSchema,
+    price: priceSchema,
     // Sealed items only: the sale screen warns at or under this count (R23)
     lowStockLevel: countSchema(10_000).nullable(),
     // Menu items only: shakes take add-ons, and coaching names the member it is for (R24)
@@ -105,7 +94,7 @@ export type AddProduct = z.infer<typeof addProductSchema>;
  */
 export const updateProductSchema = z.object({
   name: nameSchema,
-  price: pesosSchema,
+  price: priceSchema,
   lowStockLevel: countSchema(10_000).nullable(),
   // Retired items leave the sale screen, but old sales keep pointing at them
   retired: z.boolean(),
@@ -114,7 +103,7 @@ export const updateProductSchema = z.object({
 export type UpdateProduct = z.infer<typeof updateProductSchema>;
 
 /** A priced extra for shakes, like banana or egg (R24). */
-export const addOnSchema = z.object({ name: nameSchema, price: pesosSchema });
+export const addOnSchema = z.object({ name: nameSchema, price: priceSchema });
 
 export const updateAddOnSchema = addOnSchema.safeExtend({ retired: z.boolean() });
 
@@ -152,7 +141,7 @@ export const restockSchema = z.object({
     .string()
     .trim()
     .transform((typed) => (typed === "" ? null : typed))
-    .pipe(pesosSchema.nullable())
+    .pipe(priceSchema.nullable())
     // The screen sends its own checked result, where a blank amount is already null
     .nullable(),
 });

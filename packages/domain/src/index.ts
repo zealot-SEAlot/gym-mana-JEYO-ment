@@ -19,7 +19,6 @@ export { membershipSection } from "./reports/membership-section.ts";
 export {
   coachingSessionsOf,
   type ProductSales,
-  type ReadDatabase,
   salesSection,
   stockOn,
 } from "./reports/sales-section.ts";

@@ -63,7 +63,14 @@ describe("addProductSchema", () => {
 
   it.each([["abc"], ["1.234"], ["-5"], [""]])("refuses %j as a price", (price) => {
     expect(errorsFor(addProductSchema, { ...DRINK, price })).toEqual({
-      price: ["Type an amount like 85 or 85.50"],
+      price: ["Enter a price like 800 or 800.50"],
+    });
+  });
+
+  // U7's priceSchema: nothing the gym sells is free
+  it("refuses a price of ₱0", () => {
+    expect(errorsFor(addProductSchema, { ...DRINK, price: "0" })).toEqual({
+      price: ["The price must be more than ₱0"],
     });
   });
 
@@ -133,7 +140,7 @@ describe("restockSchema", () => {
   it("refuses an amount that isn't pesos and a quantity under 1", () => {
     expect(errorsFor(restockSchema, { productId: 1, quantity: 0, amountPaid: "abc" })).toEqual({
       quantity: ["Enter 1 or more"],
-      amountPaid: ["Type an amount like 85 or 85.50"],
+      amountPaid: ["Enter a price like 800 or 800.50"],
     });
   });
 });

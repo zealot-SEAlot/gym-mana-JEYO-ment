@@ -4,20 +4,17 @@
 // or a back-entry changes the day it belongs to without anyone fixing a total by hand (R61).
 import { lineTotalCentavos, stockWarning } from "@jeyos/shared";
 import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
-import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 
+import type { GymReader } from "../membership/ledgers.ts";
 import { products, saleLineAddOns, saleLines, sales } from "../schema/sales.ts";
 import { stockMovements } from "../schema/stock.ts";
-
-/** Any synchronous Drizzle database: the gym PC's file, or the publish job's copy of it. */
-export type ReadDatabase = BaseSQLiteDatabase<"sync", unknown>;
 
 /**
  * Each shelf item's stock count at the end of a Manila day: the sum of its movements up to that
  * date, not today's count, so reopening an old report shows what that day had (U11). Retired
  * items are left out.
  */
-export function stockOn(db: ReadDatabase, manilaDate: string) {
+export function stockOn(db: GymReader, manilaDate: string) {
   return db
     .select({
       productId: products.id,
@@ -51,7 +48,7 @@ export interface ProductSales {
  * total, and the shelf items low or out of stock at the end of that day. Voided sales are left out.
  * The cash and e-wallet split comes from the day's payments, which U11 reads for every kind.
  */
-export function salesSection(db: ReadDatabase, manilaDate: string) {
+export function salesSection(db: GymReader, manilaDate: string) {
   const lines = db
     .select({
       id: saleLines.id,
@@ -117,7 +114,7 @@ export function salesSection(db: ReadDatabase, manilaDate: string) {
  * The coaching sessions sold for a member, each on its Manila date, for the member's online view
  * (R24, R43). Voided sales are left out. U18's publish job reads this.
  */
-export function coachingSessionsOf(db: ReadDatabase, memberId: number) {
+export function coachingSessionsOf(db: GymReader, memberId: number) {
   return db
     .select({ manilaDate: sales.manilaDate, name: products.name, quantity: saleLines.quantity })
     .from(saleLines)

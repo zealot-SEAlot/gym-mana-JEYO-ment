@@ -213,6 +213,7 @@ describe("sales", () => {
   });
 
   it("refuses a sale where every item is free, saving no payment (U6)", () => {
+    // The owner's form refuses ₱0 (priceSchema), but the database allows it, so the sale checks too
     const { id: water } = addProduct(gym, {
       name: "Free water",
       kind: "menu",
