@@ -1,4 +1,4 @@
-import { pesosToCentavos } from "@jeyos/shared";
+import { paymentSchema, pesosToCentavos } from "@jeyos/shared";
 import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -91,6 +91,16 @@ describe("payments", () => {
       "reference_on_file",
     );
     expect(count("payments")).toBe(1);
+  });
+
+  it("refuses 'ab12' after 'AB 12' when both come through the form's checked rule", () => {
+    const fromForm = (referenceNumber: string) => ({
+      ...GCASH,
+      ...paymentSchema.parse({ method: "gcash", referenceNumber }),
+    });
+    record(fromForm("AB 12"));
+
+    expect(() => record(fromForm("ab12"))).toThrow("reference_on_file");
   });
 
   it("takes a reference again once the mistyped payment is voided", () => {

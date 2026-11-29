@@ -23,6 +23,10 @@ export const paymentSchema = z
       .string()
       .trim()
       .max(40, "Use at most 40 characters")
+      // GCash and Maya references are letters and digits. Spaces are fine, but nothing else: the
+      // database's duplicate check strips only plain spaces, so a tab, a non-breaking space, or an
+      // invisible zero-width space pasted from a receipt would make the same transfer look new
+      .regex(/^[A-Za-z0-9 ]*$/, "Use only letters, digits, and spaces")
       // A blank box is no reference
       .transform((typed) => (typed === "" ? null : typed))
       // The screen sends its own checked result, where a blank reference is already null

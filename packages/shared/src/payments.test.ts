@@ -45,10 +45,22 @@ describe("paymentSchema", () => {
     });
   });
 
+  // Each would get a different duplicate-check key from "AB12" and slip past it
+  it.each([
+    ["a tab", "AB\t12"],
+    ["a non-breaking space", "AB 12"],
+    ["a zero-width space", "AB​12"],
+    ["punctuation", "AB-12"],
+  ])("refuses a reference with %s inside", (_what, referenceNumber) => {
+    expect(errorsFor({ method: "gcash", referenceNumber })).toEqual({
+      referenceNumber: ["Use only letters, digits, and spaces"],
+    });
+  });
+
   it("accepts its own checked output, which the screens send", () => {
     for (const payment of [
       { method: "cash", referenceNumber: "" },
-      { method: "maya", referenceNumber: " MY-12 " },
+      { method: "maya", referenceNumber: " MY 12 " },
     ]) {
       const checked = paymentSchema.parse(payment);
       expect(paymentSchema.parse(checked)).toEqual(checked);
