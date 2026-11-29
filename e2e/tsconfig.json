@@ -1,4 +1,10 @@
 {
   "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    // The fake camera's setup writes a file before the browser opens, so it runs in Node
+    "types": ["node"],
+    // Scripts a test runs inside the page use the browser's own objects
+    "lib": ["es2024", "dom"]
+  },
   "include": ["."]
 }

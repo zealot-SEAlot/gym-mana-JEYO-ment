@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-// Placeholder: proves Playwright can build the client, serve it, and open it in Chromium. U22 adds the real door-scan test.
+// Proves Playwright can build the client, serve it, and open it in Chromium. The door scan test is
+// door-scan.spec.ts (U22)
 test("the home page shows the gym's name", async ({ page }) => {
   await page.goto("/");
 
