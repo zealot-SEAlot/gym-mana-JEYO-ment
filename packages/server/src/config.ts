@@ -7,7 +7,7 @@ export type Config = {
   port: number;
   certFile: string;
   keyFile: string;
-  /** The secret the install script writes, which owner setup asks for (R49, KTD5) */
+  /** The secret the install steps (ops/INSTALL.md) write, which owner setup asks for (R49, KTD5) */
   setupSecretFile: string;
   /** Member photos, under server-made names, served only through guarded routes (KTD2, KTD6) */
   photosDir: string;

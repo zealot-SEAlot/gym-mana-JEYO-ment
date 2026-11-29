@@ -14,9 +14,10 @@ describe("createApp", () => {
   let server: Server;
   let baseUrl: string;
 
-  // A fake client build in a temporary folder, and the app listening on a free port
+  // A fake client build in a temporary folder, and the app listening on a free port. The folder's
+  // name starts with a dot, like .claude\worktrees, which once made every screen path a 404
   beforeAll(async () => {
-    folder = mkdtempSync(join(tmpdir(), "jeyos-app-test-"));
+    folder = mkdtempSync(join(tmpdir(), ".jeyos-app-test-"));
     writeFileSync(join(folder, "index.html"), "<title>client page</title>");
     writeFileSync(join(folder, "app.js"), "console.log('client script');");
 
