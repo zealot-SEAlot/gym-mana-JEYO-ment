@@ -57,6 +57,9 @@ const EXPECTED: Record<string, Access[]> = {
   // Check-in by name and "Check in anyway" are the desk's (R16)
   "POST /api/check-ins": ["owner", "staff"],
   "POST /api/check-ins/overrides": ["owner", "staff"],
+  // Selling a walk-in's day pass takes money, so it is the desk's (R19); the door only scans it
+  "POST /api/day-passes": ["owner", "staff"],
+  "GET /api/day-passes/:id/qr.svg": ["owner", "staff"],
   // Door results show names and faces: signed-in desk sessions only, never the tablet (KTD10)
   "GET /api/desk-feed": ["owner", "staff"],
   "GET /api/desk-feed/today": ["owner", "staff"],

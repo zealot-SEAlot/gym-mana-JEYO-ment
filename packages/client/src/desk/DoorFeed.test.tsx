@@ -46,6 +46,7 @@ const ACCEPTED: DoorEvent = {
   memberId: 7,
   name: "Ana Cruz",
   hasPhoto: true,
+  dayPass: false,
   scannedValue: null,
   rejectionId: null,
   overridden: false,
@@ -156,6 +157,47 @@ describe("DoorFeed", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Ana Cruz's membership has expired. Renew it first.",
     );
+  });
+
+  it("labels a walk-in's day pass, and lets them back in later that day from its rejection (R20)", async () => {
+    const passEntry: DoorEvent = {
+      ...ACCEPTED,
+      id: 11,
+      memberId: null,
+      name: null,
+      hasPhoto: false,
+      dayPass: true,
+    };
+    const passBack: DoorEvent = {
+      ...passEntry,
+      id: 12,
+      accepted: false,
+      reason: "pass_not_valid",
+      scannedValue: "9F3A0C4E9F3A",
+      rejectionId: 20,
+    };
+    let answer = noContent;
+    serve({
+      "GET /api/desk-feed/today": json(200, [passEntry, passBack]),
+      "POST /api/check-ins/overrides": () => answer(),
+    });
+    render(<DoorFeed />);
+
+    expect(await screen.findAllByText("Day pass")).toHaveLength(2);
+    // A pass's scanned value is its own token, so it isn't shown like an unknown code's
+    expect(screen.queryByText(/Scanned:/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Check in anyway" }));
+    expect(await screen.findByText("Checked in at the desk.")).toBeDefined();
+    expect(sent().at(-1)).toEqual({
+      request: "POST /api/check-ins/overrides",
+      body: { rejectionId: 20 },
+    });
+
+    // The next day, yesterday's pass is refused
+    answer = json(409, { error: "pass_not_valid" });
+    feed().send("message", { ...passBack, id: 13, rejectionId: 21 });
+    fireEvent.click(screen.getByRole("button", { name: "Check in anyway" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Sell a new pass/);
   });
 
   it("says when there are no scans yet, and when the gym PC can't be reached", async () => {

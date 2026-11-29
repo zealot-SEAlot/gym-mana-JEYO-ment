@@ -41,7 +41,12 @@ export function doorEventsAfter(
   day: string,
 ): DoorEvent[] {
   const accepted = gym
-    .select({ id: checkIns.doorEventId, at: checkIns.occurredAt, memberId: checkIns.memberId })
+    .select({
+      id: checkIns.doorEventId,
+      at: checkIns.occurredAt,
+      memberId: checkIns.memberId,
+      dayPassId: checkIns.dayPassId,
+    })
     .from(checkIns)
     .where(and(gt(checkIns.doorEventId, afterId), eq(checkIns.manilaDate, day)))
     .all();
@@ -72,6 +77,7 @@ export function doorEventsAfter(
       accepted: true,
       reason: null,
       ...who(row.memberId),
+      dayPass: row.dayPassId !== null,
       scannedValue: null,
       rejectionId: null,
       overridden: false,
@@ -82,6 +88,7 @@ export function doorEventsAfter(
       accepted: false,
       reason: row.reason,
       ...who(row.memberId),
+      dayPass: row.dayPassId !== null,
       scannedValue: row.scannedValue,
       rejectionId: row.id,
       overridden: overridden.has(row.id),
