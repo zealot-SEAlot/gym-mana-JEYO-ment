@@ -8,6 +8,14 @@ export {
   signInNameSchema,
   updateStaffSchema,
 } from "./accounts.ts";
+export {
+  deskCheckInSchema,
+  overrideSchema,
+  REJECTION_REASONS,
+  type RejectionReason,
+  type ScanResult,
+  scanSchema,
+} from "./checkins.ts";
 export { pairDeviceSchema } from "./devices.ts";
 export {
   carryOverExpirySchema,
