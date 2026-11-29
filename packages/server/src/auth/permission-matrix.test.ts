@@ -48,6 +48,9 @@ const EXPECTED: Record<string, Access[]> = {
   "GET /api/members/:id/photo": ["owner", "staff"],
   // Making a member active without a payment is the owner's alone (R4, R44)
   "POST /api/members/:id/carried-over-expiry": ["owner"],
+  // Confirming the PC's clock reopens saving after a clock reset, so it is the owner's alone (KTD7)
+  "GET /api/clock": ["owner"],
+  "POST /api/clock/confirm": ["owner"],
   "GET /{*path}": ["anyone"],
 };
 

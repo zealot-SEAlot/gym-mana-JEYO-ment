@@ -11,6 +11,7 @@ import { setupRouter } from "./auth/setup.ts";
 import { loadSession, signInRouter } from "./auth/sign-in.ts";
 import { staffRouter } from "./auth/staff.ts";
 import type { GymDatabase, LocalOnlyDatabase } from "./db/client.ts";
+import { clockRouter } from "./http/clock-guard.ts";
 import { errorHandler, HttpError } from "./http/errors.ts";
 import { noStore, securityHeaders } from "./http/security-headers.ts";
 import { membersRouter } from "./members/members.routes.ts";
@@ -56,6 +57,7 @@ export function createApp({
   api.use("/staff", staffRouter(db));
   api.use("/devices", devicesRouter(db));
   api.use("/members", membersRouter(db, localOnlyDb, photosDir));
+  api.use("/clock", clockRouter(db));
   api.use(() => {
     throw new HttpError(404, "not_found");
   });
