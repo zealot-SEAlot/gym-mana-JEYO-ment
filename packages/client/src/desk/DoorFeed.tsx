@@ -13,8 +13,15 @@ export const REASON_WORDS: Record<RejectionReason, string> = {
   invalid_code: "Invalid code. Ask who they are.",
   expired: "Membership expired. Renew it before they go in.",
   already_used_today: "Already used today.",
+  // Already used at the door today, bought on another day, or voided. Staff can let a walk-in
+  // back in on today's pass with "Check in anyway" (R20)
   pass_not_valid: "Day pass not valid.",
 };
+
+// The rejections staff can let in from the feed: a member's second visit, and a walk-in coming
+// back on their day pass (R16, R20). The server decides whether it may, for instance not a pass
+// bought yesterday
+const OVERRIDABLE: readonly (RejectionReason | null)[] = ["already_used_today", "pass_not_valid"];
 
 // Times are stored in UTC and shown in gym time (KTD7)
 const gymTime = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", timeStyle: "short" });
@@ -99,6 +106,8 @@ export function DoorFeed() {
       setError(
         errorMessage(caught, {
           expired: `${event.name ?? "This member"}'s membership has expired. Renew it first.`,
+          pass_not_valid:
+            "This day pass isn't for today, or it was voided. Sell a new pass before they go in.",
           not_overridable: "This scan can't be overridden any more. Check them in by name.",
         }),
       );
@@ -132,18 +141,18 @@ export function DoorFeed() {
                   />
                 )}
                 <p>
-                  <strong>{event.name ?? "Unknown code"}</strong> at{" "}
+                  <strong>{event.name ?? (event.dayPass ? "Day pass" : "Unknown code")}</strong> at{" "}
                   {gymTime.format(new Date(event.at))}
                 </p>
                 <p>
                   {event.reason === null ? "Accepted" : `Rejected: ${REASON_WORDS[event.reason]}`}
                 </p>
                 {/* Plain text only: a scanned value can hold anything, HTML included (KTD10) */}
-                {event.memberId === null && event.scannedValue !== null && (
+                {event.memberId === null && !event.dayPass && event.scannedValue !== null && (
                   <p>Scanned: {event.scannedValue}</p>
                 )}
                 {missed && <p className="door-event-tag">While you were signed out</p>}
-                {event.reason === "already_used_today" &&
+                {OVERRIDABLE.includes(event.reason) &&
                   (event.overridden ? (
                     <p>Checked in at the desk.</p>
                   ) : (

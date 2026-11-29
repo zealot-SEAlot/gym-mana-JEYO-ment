@@ -8,7 +8,7 @@ import type { FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { api, ApiError } from "../api.ts";
-import { errorMessage, fieldErrorsOf, longDate, TextField } from "../forms.tsx";
+import { errorMessage, fieldErrorsOf, longDate, METHOD_WORDS, TextField } from "../forms.tsx";
 import type { FieldErrors } from "../forms.tsx";
 
 interface Member {
@@ -26,8 +26,6 @@ interface Plan {
   lengthUnit: PlanLengthUnit;
   retired: boolean;
 }
-
-const METHOD_WORDS: Record<PaymentMethod, string> = { cash: "Cash", gcash: "GCash", maya: "Maya" };
 
 /** "Monthly, 1 month, ₱800.00" */
 export function planLabel(plan: Pick<Plan, "name" | "length" | "lengthUnit" | "priceCentavos">) {

@@ -1,12 +1,14 @@
 // Check-ins at the door and the desk (R14 to R18, R57, KTD8, U5). Each one is decided by the
 // domain rules (checkInRefusal) and saved in one transaction, as the scan diagram in the plan
-// shows, so the door, the desk, and the database always agree. U9 adds day passes to the scan.
+// shows, so the door, the desk, and the database always agree. A scan is a member code or a
+// walk-in's day pass (U9); the desk lets a pass holder back in through overrideRejection.
 // checkInAtDesk also takes U13's after-outage entries, and voidCheckIn is for U12 (KTD19).
 import { readFile } from "node:fs/promises";
 
 import {
   checkIns,
   checkInRefusal,
+  dayPassRefusal,
   devices,
   doorEvents,
   memberCodeFrom,
@@ -26,6 +28,7 @@ import { findDetails } from "../members/members.service.ts";
 import { memberPhotoPath } from "../members/photos.ts";
 import { auditAfterOutageEntry, entryColumns, normalEntry } from "../payments/entry-context.ts";
 import type { EntryAccount, EntryContext } from "../payments/entry-context.ts";
+import { dayPassIdOf, passOnDay } from "../walkins/daypass.service.ts";
 import { storeRejection } from "./rejections.ts";
 
 // Whether the member exists and wasn't erased (R62)
@@ -96,10 +99,15 @@ export async function scanAtDoor(
             .where(and(eq(members.code, code), eq(members.erased, false)))
             .get();
     const memberId = member?.id ?? null;
+    // "Member code or day pass?" in the scan diagram: a code no member has may be a walk-in's
+    // pass, which has the same form (U9)
+    const dayPassId = memberId === null && code !== null ? dayPassIdOf(gym, code) : null;
     const reason: RejectionReason | null =
-      memberId === null
-        ? "invalid_code"
-        : checkInRefusal(memberOnDay(gym, memberId, today), today, "scan_using");
+      memberId !== null
+        ? checkInRefusal(memberOnDay(gym, memberId, today), today, "scan_using")
+        : dayPassId !== null
+          ? dayPassRefusal(passOnDay(gym, dayPassId), today, "scan_using")
+          : "invalid_code";
     if (reason === null) {
       gym
         .insert(checkIns)
@@ -113,12 +121,18 @@ export async function scanAtDoor(
           enteredByName: null,
           kind: "scan_using",
           source: "door",
+          // One of the two: the pass's one door entry is check_ins_pass_once (KTD8)
           memberId,
+          dayPassId,
           doorEventId,
         })
         .run();
     } else {
-      storeRejection(gym, { doorEventId, reason, scannedValue: scan.scannedValue, memberId }, now);
+      storeRejection(
+        gym,
+        { doorEventId, reason, scannedValue: scan.scannedValue, memberId, dayPassId },
+        now,
+      );
     }
     return { doorEventId, memberId, reason };
   });
@@ -191,37 +205,50 @@ export function checkInAtDesk(
 }
 
 /**
- * Staff let in a member the door refused as already used today (R16, AE1): an override linked to
- * that rejection, so the daily report shows who let them in and why (R28). It doesn't use up the
- * scan, it needs an active membership, and it is audited (KTD9). A rejection is overridden at
- * most once (check_ins_one_override_per_rejection).
+ * Staff let in someone the door refused (R16, R20): a member whose scan is already used today
+ * (AE1), or a walk-in coming back later on the day pass the door already took once. Either way an
+ * override linked to that rejection, so the daily report shows who let them in and why (R28). It
+ * doesn't use up the member's scan or the pass's one door entry (KTD8), and it is audited (KTD9).
+ * A member must still be active, and a pass must be for today and not voided, so a pass is never
+ * let in on the next day. A rejection is overridden at most once
+ * (check_ins_one_override_per_rejection).
  */
 export function overrideRejection(
   gym: GymDatabase,
   rejectionId: number,
   by: EntryAccount,
   now: Date,
-): "checked_in" | "rejection_not_found" | "not_overridable" | "expired" | "already_overridden" {
+):
+  | "checked_in"
+  | "rejection_not_found"
+  | "not_overridable"
+  | "expired"
+  | "pass_not_valid"
+  | "already_overridden" {
   const rejection = gym.select().from(rejections).where(eq(rejections.id, rejectionId)).get();
   if (rejection === undefined) {
     return "rejection_not_found";
   }
   const today = manilaDate(now);
-  // Only a second visit today: an expired member renews first, and an unknown code is nobody
-  const memberId = rejection.memberId;
-  if (
-    rejection.reason !== "already_used_today" ||
-    rejection.manilaDate !== today ||
-    memberId === null ||
-    !memberExists(gym, memberId)
-  ) {
+  const { memberId, dayPassId } = rejection;
+  // Only a second visit today: an expired member renews first, and an unknown code is nobody.
+  // Every pass rejection names its pass (rejections_reason_matches_scan)
+  const memberSecondVisit =
+    rejection.reason === "already_used_today" && memberId !== null && memberExists(gym, memberId);
+  const passSecondVisit = rejection.reason === "pass_not_valid";
+  if (rejection.manilaDate !== today || !(memberSecondVisit || passSecondVisit)) {
     return "not_overridable";
   }
   try {
     return gym.transaction(() => {
-      // An override never asks whether the scan is used, so being expired is the only refusal
-      if (checkInRefusal(memberOnDay(gym, memberId, today), today, "override") === "expired") {
-        return "expired";
+      // An override never asks whether the scan or the pass's door entry is used, so what is
+      // left to refuse is an expired member, or a pass bought on another day or voided
+      if (memberId !== null) {
+        if (checkInRefusal(memberOnDay(gym, memberId, today), today, "override") === "expired") {
+          return "expired";
+        }
+      } else if (dayPassRefusal(passOnDay(gym, dayPassId!), today, "override") !== null) {
+        return "pass_not_valid";
       }
       const columns = entryColumns(normalEntry(by, now));
       const { id } = gym
@@ -230,7 +257,9 @@ export function overrideRejection(
           ...columns,
           kind: "override",
           source: "desk",
+          // One of the two, as the rejection had
           memberId,
+          dayPassId,
           overriddenRejectionId: rejectionId,
         })
         .returning({ id: checkIns.id })
@@ -241,7 +270,7 @@ export function overrideRejection(
         action: "override",
         account: { id: by.accountId, displayName: by.displayName },
         recordManilaDate: columns.manilaDate,
-        after: { memberId, overriddenRejectionId: rejectionId },
+        after: { memberId, dayPassId, overriddenRejectionId: rejectionId },
       });
       return "checked_in";
     });

@@ -13,8 +13,12 @@ import { ExpiringSoon } from "../desk/ExpiringSoon.tsx";
 import { MemberList } from "../desk/MemberList.tsx";
 import { RegisterMemberPage } from "../desk/RegisterMemberPage.tsx";
 import { RenewPage } from "../desk/RenewPage.tsx";
+import { SalePage } from "../desk/SalePage.tsx";
+import { SellDayPass } from "../desk/SellDayPass.tsx";
 import { DevicesPage } from "../owner/DevicesPage.tsx";
 import { PlansPage } from "../owner/PlansPage.tsx";
+import { ProductsPage } from "../owner/ProductsPage.tsx";
+import { RestockPage } from "../owner/RestockPage.tsx";
 import { StaffPage } from "../owner/StaffPage.tsx";
 
 export type ScreenGroup = "desk" | "owner";
@@ -49,6 +53,13 @@ export const SCREENS: readonly Screen[] = [
   // Every door scan, live, with "Check in anyway" for a second visit (R14, R16, KTD10)
   { path: "/desk/door-feed", label: "Door feed", group: "desk", element: <DoorFeed /> },
   { path: "/desk/check-in", label: "Check in by name", group: "desk", element: <CheckInByName /> },
+  // A walk-in pays and gets a one-day pass to scan at the door (R19, R20)
+  {
+    path: "/desk/day-pass",
+    label: "Sell day pass",
+    group: "desk",
+    element: <SellDayPass />,
+  },
   {
     path: "/desk/register",
     label: "Register member",
@@ -77,4 +88,9 @@ export const SCREENS: readonly Screen[] = [
     element: <RegisterMemberPage existingMember />,
   },
   { path: "/owner/devices", label: "Devices", group: "owner", element: <DevicesPage /> },
+  // Ringing up sealed items, shakes, and coaching (R22 to R25, F4)
+  { path: "/desk/sell", label: "Sell", group: "desk", element: <SalePage /> },
+  // Prices, restocks, and stock corrections are the owner's alone (R4, R26, R63)
+  { path: "/owner/products", label: "Products", group: "owner", element: <ProductsPage /> },
+  { path: "/owner/stock", label: "Stock", group: "owner", element: <RestockPage /> },
 ];

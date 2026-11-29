@@ -1,5 +1,6 @@
 // Pieces every form uses: a labelled text field that shows its own error messages, and the step that
 // groups a shared schema's complaints by field. Sign-in, setup, staff, and pairing forms all use them.
+import type { PaymentMethod } from "@jeyos/shared";
 import { useId } from "react";
 import type { InputHTMLAttributes } from "react";
 
@@ -30,6 +31,13 @@ export function errorMessage(error: unknown, words: Partial<Record<string, strin
   }
   return "Something went wrong. Try again.";
 }
+
+// How each payment method is named on the payment forms: renewals (U7) and day passes (U9)
+export const METHOD_WORDS: Record<PaymentMethod, string> = {
+  cash: "Cash",
+  gcash: "GCash",
+  maya: "Maya",
+};
 
 /** "2026-10-30" as "October 30, 2026": a Manila calendar day, whatever time zone the device uses. */
 export function longDate(day: string): string {

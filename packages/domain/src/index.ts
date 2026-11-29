@@ -2,8 +2,10 @@
 export * from "./schema/index.ts";
 export {
   checkInRefusal,
+  dayPassRefusal,
   memberCodeFrom,
   type MemberOnDay,
+  type PassOnDay,
   shortenedScan,
 } from "./checkins/rules.ts";
 export {
@@ -16,3 +18,10 @@ export {
 export { type GymReader, ledgersOf } from "./membership/ledgers.ts";
 export { statusOn } from "./membership/status.ts";
 export { membershipSection } from "./reports/membership-section.ts";
+export {
+  coachingSessionsOf,
+  type ProductSales,
+  salesSection,
+  stockOn,
+} from "./reports/sales-section.ts";
+export { walkInSection } from "./reports/walkin-section.ts";

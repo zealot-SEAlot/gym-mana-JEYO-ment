@@ -216,7 +216,8 @@ body > #root > main,
   gap: 0.75rem;
 }
 
-input[type="checkbox"] {
+input[type="checkbox"],
+input[type="radio"] {
   /* Big enough for a finger, without the text fields' 44-pixel height and padding */
   width: 1.5rem;
   height: 1.5rem;
@@ -258,6 +259,25 @@ input[type="checkbox"] {
 .paused {
   font-weight: bold;
   color: var(--accent);
+}
+
+/* The sale screen's item tiles: big enough to tap, several to a row (U10) */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.5rem;
+}
+
+.tile {
+  min-height: 5rem;
+  padding: 0.5rem;
+  text-align: left;
+}
+
+/* A chosen shake add-on */
+button[aria-pressed="true"] {
+  border-color: var(--accent);
+  font-weight: 700;
 }
 
 .sections {

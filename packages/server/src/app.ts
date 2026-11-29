@@ -19,6 +19,8 @@ import { membersRouter } from "./members/members.routes.ts";
 import { renewalsRouter } from "./membership/renewals.routes.ts";
 import { paymentsRouter } from "./payments/payments.routes.ts";
 import { plansRouter } from "./plans/plans.routes.ts";
+import { salesRouter } from "./sales/sales.routes.ts";
+import { dayPassesRouter } from "./walkins/daypass.routes.ts";
 
 /**
  * Builds the app. clientDir is the folder Vite builds the client into (packages/client/dist), and
@@ -63,9 +65,11 @@ export function createApp({
   api.use("/members", membersRouter(db, localOnlyDb, photosDir));
   api.use("/payments", paymentsRouter(db));
   api.use("/check-ins", checkInsRouter(db, localOnlyDb, photosDir));
+  api.use("/day-passes", dayPassesRouter(db));
   api.use("/desk-feed", deskFeedRouter(db, localOnlyDb));
   api.use("/plans", plansRouter(db));
   api.use("/renewals", renewalsRouter(db));
+  api.use("/sales", salesRouter(db));
   api.use(() => {
     throw new HttpError(404, "not_found");
   });

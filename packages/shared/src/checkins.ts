@@ -42,9 +42,11 @@ export interface DoorEvent {
   at: string;
   accepted: boolean;
   reason: RejectionReason | null;
-  // Null for an unknown code
+  // Null for an unknown code and for a day pass
   memberId: number | null;
   name: string | null;
+  // A walk-in's day pass rather than a member code, so the desk labels it (R20, U9)
+  dayPass: boolean;
   hasPhoto: boolean;
   // A rejection's first 12 characters (KTD10), shown only as text. Null when accepted
   scannedValue: string | null;
@@ -58,7 +60,8 @@ export const deskCheckInSchema = z.object({
   memberId: z.number().int().positive(),
 });
 
-// Staff pressed "Check in anyway" on a rejection in the door feed (R16, R58)
+// Staff pressed "Check in anyway" on a rejection in the door feed (R16, R58): a member's second
+// visit, or a walk-in coming back later on their day pass (R20, U9)
 export const overrideSchema = z.object({
   rejectionId: z.number().int().positive(),
 });

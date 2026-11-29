@@ -42,6 +42,29 @@ export {
   renewalSchema,
   STATUS_WORDS,
 } from "./plans.ts";
+export {
+  type AddOn,
+  addOnSchema,
+  type AddProduct,
+  addProductSchema,
+  CORRECTION_REASONS,
+  type CorrectionReason,
+  lineTotalCentavos,
+  PRODUCT_KINDS,
+  type Restock,
+  restockSchema,
+  type Sale,
+  type SaleLine,
+  saleLineSchema,
+  saleSchema,
+  type StockCorrection,
+  stockCorrectionSchema,
+  stockWarning,
+  type UpdateAddOn,
+  updateAddOnSchema,
+  type UpdateProduct,
+  updateProductSchema,
+} from "./sales.ts";
 export { recoverySchema, setupSchema } from "./setup.ts";
 export { signInSchema } from "./sign-in.ts";
 export { addPlanLength, manilaDate, PLAN_LENGTH_UNITS, type PlanLengthUnit } from "./time.ts";

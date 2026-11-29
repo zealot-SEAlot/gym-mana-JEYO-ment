@@ -17,7 +17,9 @@ export function storeRejection(
     doorEventId: number;
     reason: RejectionReason;
     scannedValue: string;
+    // Who was refused: a member, a day pass (U9), or neither for an invalid code
     memberId: number | null;
+    dayPassId: number | null;
   },
   now: Date,
 ): number {
@@ -30,6 +32,7 @@ export function storeRejection(
       reason: rejection.reason,
       scannedValue: shortenedScan(rejection.scannedValue),
       memberId: rejection.memberId,
+      dayPassId: rejection.dayPassId,
     })
     .returning({ id: rejections.id })
     .get().id;

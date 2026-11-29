@@ -57,6 +57,9 @@ const EXPECTED: Record<string, Access[]> = {
   // Check-in by name and "Check in anyway" are the desk's (R16)
   "POST /api/check-ins": ["owner", "staff"],
   "POST /api/check-ins/overrides": ["owner", "staff"],
+  // Selling a walk-in's day pass takes money, so it is the desk's (R19); the door only scans it
+  "POST /api/day-passes": ["owner", "staff"],
+  "GET /api/day-passes/:id/qr.svg": ["owner", "staff"],
   // Door results show names and faces: signed-in desk sessions only, never the tablet (KTD10)
   "GET /api/desk-feed": ["owner", "staff"],
   "GET /api/desk-feed/today": ["owner", "staff"],
@@ -68,6 +71,18 @@ const EXPECTED: Record<string, Access[]> = {
   "PATCH /api/plans/day-pass-price": ["owner"],
   // Staff take renewals at the desk; voids and back-entries come with U12 and U13 (KTD19)
   "POST /api/renewals": ["owner", "staff"],
+  // The desk rings up sales; the door tablet never sees money (R27, R42)
+  "GET /api/sales/catalog": ["owner", "staff"],
+  "POST /api/sales": ["owner", "staff"],
+  // The product list, restocks with what the gym paid, and stock corrections are the owner's
+  // alone (R4, R22, R26, R63): staff can't change a price or hide a missing item
+  "POST /api/sales/products": ["owner"],
+  "PATCH /api/sales/products/:id": ["owner"],
+  "POST /api/sales/add-ons": ["owner"],
+  "PATCH /api/sales/add-ons/:id": ["owner"],
+  "GET /api/sales/restocks": ["owner"],
+  "POST /api/sales/restocks": ["owner"],
+  "POST /api/sales/stock-corrections": ["owner"],
   "GET /{*path}": ["anyone"],
 };
 

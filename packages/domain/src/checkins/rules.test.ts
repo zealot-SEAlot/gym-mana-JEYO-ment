@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checkInRefusal, memberCodeFrom, shortenedScan } from "./rules.ts";
+import { checkInRefusal, dayPassRefusal, memberCodeFrom, shortenedScan } from "./rules.ts";
 
 // A member whose carried-over expiry is October 30, on a day they are active
 const ACTIVE = { expiresOn: "2026-10-30", usedToday: false };
@@ -37,6 +37,33 @@ describe("check-in rules", () => {
   it("counts the expiry day itself as active (R55), and a member never made active as expired", () => {
     expect(checkInRefusal({ ...ACTIVE, expiresOn: TODAY }, TODAY, "scan_using")).toBeNull();
     expect(checkInRefusal({ ...ACTIVE, expiresOn: null }, TODAY, "scan_using")).toBe("expired");
+  });
+
+  describe("day passes", () => {
+    // A pass bought on September 15, not yet used at the door
+    const BOUGHT_15TH = { validOn: "2026-09-15", voided: false, usedAtDoor: false };
+
+    it("AE5: refuses a pass on its second door scan that day, and on September 16", () => {
+      expect(dayPassRefusal(BOUGHT_15TH, "2026-09-15", "scan_using")).toBeNull();
+      expect(dayPassRefusal({ ...BOUGHT_15TH, usedAtDoor: true }, "2026-09-15", "scan_using")).toBe(
+        "pass_not_valid",
+      );
+      expect(dayPassRefusal(BOUGHT_15TH, "2026-09-16", "scan_using")).toBe("pass_not_valid");
+    });
+
+    it("lets the desk re-admit the holder later that same day, but not the next day (R20)", () => {
+      const used = { ...BOUGHT_15TH, usedAtDoor: true };
+
+      expect(dayPassRefusal(used, "2026-09-15", "override")).toBeNull();
+      expect(dayPassRefusal(used, "2026-09-16", "override")).toBe("pass_not_valid");
+    });
+
+    it("refuses a voided pass at the door and the desk (R47)", () => {
+      const voided = { ...BOUGHT_15TH, voided: true };
+
+      expect(dayPassRefusal(voided, "2026-09-15", "scan_using")).toBe("pass_not_valid");
+      expect(dayPassRefusal(voided, "2026-09-15", "override")).toBe("pass_not_valid");
+    });
   });
 
   describe("scanned values", () => {
