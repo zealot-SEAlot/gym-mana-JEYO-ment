@@ -12,6 +12,7 @@ import { takeTry } from "../auth/rate-limit.ts";
 import { signedInAs } from "../auth/sign-in.ts";
 import type { GymDatabase, LocalOnlyDatabase } from "../db/client.ts";
 import { HttpError } from "../http/errors.ts";
+import { notifyDeskFeeds } from "../events/desk-feed.ts";
 import { validateBody } from "../http/validate.ts";
 import { normalEntry } from "../payments/entry-context.ts";
 import { checkInAtDesk, overrideRejection, scanAtDoor } from "./checkin.service.ts";
@@ -54,6 +55,8 @@ export function checkInsRouter(
       { deviceId, scannedValue, address: request.socket.remoteAddress ?? null },
       now,
     );
+    // After the transaction, so every open desk feed reads the saved scan (KTD10)
+    notifyDeskFeeds();
     response.json(result);
   });
 

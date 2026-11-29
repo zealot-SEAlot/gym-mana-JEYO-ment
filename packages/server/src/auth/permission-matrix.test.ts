@@ -56,6 +56,9 @@ const EXPECTED: Record<string, Access[]> = {
   // Check-in by name and "Check in anyway" are the desk's (R16)
   "POST /api/check-ins": ["owner", "staff"],
   "POST /api/check-ins/overrides": ["owner", "staff"],
+  // Door results show names and faces: signed-in desk sessions only, never the tablet (KTD10)
+  "GET /api/desk-feed": ["owner", "staff"],
+  "GET /api/desk-feed/today": ["owner", "staff"],
   "GET /{*path}": ["anyone"],
 };
 
@@ -143,6 +146,13 @@ describe("permission matrix", () => {
         headers,
         body: method === "GET" ? undefined : "{}",
       });
+      // The desk feed answers with a stream that stays open, so the guard let it through. Hanging
+      // up ends it on the server too
+      if (response.headers.get("Content-Type")?.startsWith("text/event-stream") === true) {
+        await response.body?.cancel();
+        expect(allowed).toBe(true);
+        return;
+      }
       // The client page answers with HTML, every /api route with JSON
       const text = await response.text();
       const body = (text.startsWith("{") ? JSON.parse(text) : {}) as { error?: string };

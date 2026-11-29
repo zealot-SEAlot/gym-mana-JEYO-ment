@@ -30,6 +30,29 @@ export interface ScanResult {
   photo: string | null;
 }
 
+/**
+ * One door scan as the desk feed shows it (R14, KTD10): an accepted check-in or a stored
+ * rejection, numbered from the one door-event sequence. The desk is signed in, so unlike the
+ * door's answer it carries the member ID, for the photo route and the override.
+ */
+export interface DoorEvent {
+  // The door-event ID, also the feed's resume point
+  id: number;
+  // UTC text, like every stored time
+  at: string;
+  accepted: boolean;
+  reason: RejectionReason | null;
+  // Null for an unknown code
+  memberId: number | null;
+  name: string | null;
+  hasPhoto: boolean;
+  // A rejection's first 12 characters (KTD10), shown only as text. Null when accepted
+  scannedValue: string | null;
+  // The rejection to override, and whether someone already did. Null when accepted
+  rejectionId: number | null;
+  overridden: boolean;
+}
+
 // Staff picked a member from the name search and pressed "Check in" (R16)
 export const deskCheckInSchema = z.object({
   memberId: z.number().int().positive(),

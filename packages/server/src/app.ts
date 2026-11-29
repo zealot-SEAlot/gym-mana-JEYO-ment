@@ -12,6 +12,7 @@ import { loadSession, signInRouter } from "./auth/sign-in.ts";
 import { staffRouter } from "./auth/staff.ts";
 import { checkInsRouter } from "./checkins/checkin.routes.ts";
 import type { GymDatabase, LocalOnlyDatabase } from "./db/client.ts";
+import { deskFeedRouter } from "./events/desk-feed.ts";
 import { errorHandler, HttpError } from "./http/errors.ts";
 import { noStore, securityHeaders } from "./http/security-headers.ts";
 import { membersRouter } from "./members/members.routes.ts";
@@ -60,6 +61,7 @@ export function createApp({
   api.use("/members", membersRouter(db, localOnlyDb, photosDir));
   api.use("/payments", paymentsRouter(db));
   api.use("/check-ins", checkInsRouter(db, localOnlyDb, photosDir));
+  api.use("/desk-feed", deskFeedRouter(db, localOnlyDb));
   api.use(() => {
     throw new HttpError(404, "not_found");
   });
