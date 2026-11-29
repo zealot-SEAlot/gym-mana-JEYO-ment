@@ -7,9 +7,10 @@ import {
   lineTotalCentavos,
   PAYMENT_METHODS,
   saleSchema,
+  STATUS_WORDS,
   stockWarning,
 } from "@jeyos/shared";
-import type { PaymentMethod } from "@jeyos/shared";
+import type { MembershipStatus, PaymentMethod } from "@jeyos/shared";
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
@@ -44,8 +45,15 @@ interface Line {
   product: Product;
   quantity: number;
   addOnIds: number[];
-  // Typed text, turned into a number when the sale is sent
-  memberNumber: string;
+  // The member a coaching line is for, picked by name, or null until staff pick one
+  member: { id: number; name: string } | null;
+}
+
+// One row of GET /api/members?name=, U5's search by name, which also answers each status
+interface FoundMember {
+  id: number;
+  name: string;
+  status: MembershipStatus;
 }
 
 // POST /api/sales answers with each shelf item's new count and warning
@@ -96,7 +104,7 @@ export function SalePage() {
       change(same.key, { quantity: same.quantity + 1 });
       return;
     }
-    setLines([...lines, { key: nextKey, product, quantity: 1, addOnIds: [], memberNumber: "" }]);
+    setLines([...lines, { key: nextKey, product, quantity: 1, addOnIds: [], member: null }]);
     setNextKey(nextKey + 1);
   }
 
@@ -131,8 +139,8 @@ export function SalePage() {
         productId: line.product.id,
         quantity: line.quantity,
         addOnIds: line.addOnIds,
-        // A blank or mistyped number sends none, and the server asks for the member
-        memberId: line.product.needsMember ? Number(line.memberNumber) || null : null,
+        // A coaching line with no member picked sends none, and the server asks for one
+        memberId: line.product.needsMember ? (line.member?.id ?? null) : null,
       })),
     });
     if (!parsed.success) {
@@ -155,8 +163,8 @@ export function SalePage() {
       }
       setError(
         errorMessage(failure, {
-          member_required: "Type the member number for each coaching session.",
-          member_not_found: "No member has that number. Check the number and try again.",
+          member_required: "Pick the member for each coaching session.",
+          member_not_found: "That member is no longer on file. Pick the member again.",
           product_unavailable: "An item on this sale is no longer sold. Remove it and try again.",
           add_on_unavailable: "An add-on on this sale is no longer sold. Remove it and try again.",
           add_ons_not_allowed: "Only shakes take add-ons.",
@@ -353,19 +361,109 @@ function SaleLine({
         </div>
       )}
       {line.product.needsMember && (
-        // ponytail: the member's number is typed. Swap in a picker built on U5a's member search
-        // by name (GET /api/members?name=), so staff pick the member instead
-        <TextField
-          label={`Member number for ${name}`}
-          name="memberNumber"
-          inputMode="numeric"
-          autoComplete="off"
-          value={line.memberNumber}
-          onChange={(event) => {
-            onChange({ memberNumber: event.target.value });
+        <MemberPicker
+          itemName={name}
+          member={line.member}
+          onPick={(member) => {
+            onChange({ member });
           }}
         />
       )}
     </li>
+  );
+}
+
+/**
+ * Picks the member a coaching line is for (R24) with U5's search by name, so staff never type a
+ * number. Each result shows the member's status, so the desk sees an expired member before picking.
+ */
+function MemberPicker({
+  itemName,
+  member,
+  onPick,
+}: {
+  itemName: string;
+  member: { id: number; name: string } | null;
+  onPick: (member: { id: number; name: string } | null) => void;
+}) {
+  const [name, setName] = useState("");
+  const [found, setFound] = useState<FoundMember[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function search() {
+    setError(null);
+    try {
+      setFound(
+        await api<FoundMember[]>(`/members?name=${encodeURIComponent(name)}`, {
+          userStarted: true,
+        }),
+      );
+    } catch (failure) {
+      setError(errorMessage(failure));
+    }
+  }
+
+  if (member !== null) {
+    return (
+      <p>
+        For {member.name}{" "}
+        <button
+          type="button"
+          onClick={() => {
+            onPick(null);
+          }}
+        >
+          Change member for {itemName}
+        </button>
+      </p>
+    );
+  }
+  return (
+    <div role="search" aria-label={`Member for ${itemName}`}>
+      <TextField
+        label={`Member name for ${itemName}`}
+        name="memberName"
+        autoComplete="off"
+        value={name}
+        onChange={(event) => {
+          setName(event.target.value);
+        }}
+        // Enter searches here, instead of recording the sale this box sits inside
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            void search();
+          }
+        }}
+      />
+      <button
+        type="button"
+        onClick={() => {
+          void search();
+        }}
+      >
+        Find member for {itemName}
+      </button>
+      {error !== null && <p role="alert">{error}</p>}
+      {found !== null &&
+        (found.length === 0 ? (
+          <p>No member has that name.</p>
+        ) : (
+          <ul aria-label={`Members found for ${itemName}`}>
+            {found.map((result) => (
+              <li key={result.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onPick({ id: result.id, name: result.name });
+                  }}
+                >
+                  {result.name} · {STATUS_WORDS[result.status]}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ))}
+    </div>
   );
 }

@@ -148,23 +148,91 @@ describe("SalePage", () => {
     expect(sent()).toHaveLength(1);
   });
 
-  it("sends a coaching session with its member, and says when the member is missing", async () => {
+  it("picks the coaching member by name, showing each status, and sends the picked id (R24)", async () => {
+    serve({
+      "GET /api/sales/catalog": json(200, CATALOG),
+      "GET /api/members?name=ana": json(200, [
+        { id: 42, name: "Ana Cruz", hasPhoto: false, expiresOn: "2026-12-30", status: "active" },
+        { id: 43, name: "Ana Reyes", hasPhoto: false, expiresOn: "2026-10-01", status: "expired" },
+      ]),
+      "POST /api/sales": json(201, { saleId: 1, totalCentavos: 30000, stock: [] }),
+    });
+    render(<SalePage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /^Coaching session/ }));
+    const picker = within(screen.getByRole("search", { name: "Member for Coaching session" }));
+    fireEvent.change(picker.getByRole("textbox", { name: "Member name for Coaching session" }), {
+      target: { value: "ana" },
+    });
+    // Enter searches, instead of recording the sale
+    fireEvent.keyDown(picker.getByRole("textbox", { name: "Member name for Coaching session" }), {
+      key: "Enter",
+    });
+    const found = within(
+      await screen.findByRole("list", { name: "Members found for Coaching session" }),
+    );
+    expect(found.getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "Ana Cruz · Active",
+      "Ana Reyes · Expired",
+    ]);
+    fireEvent.click(found.getByRole("button", { name: "Ana Cruz · Active" }));
+
+    expect(screen.getByText(/For Ana Cruz/)).toBeDefined();
+    expect(sent().map(({ request }) => request)).not.toContain("POST /api/sales");
+    tap("Record sale");
+
+    expect(await screen.findByText("Sold for ₱300.00.")).toBeDefined();
+    expect(sent().find(({ request }) => request === "POST /api/sales")?.body).toMatchObject({
+      lines: [{ productId: 3, memberId: 42 }],
+    });
+  });
+
+  it("lets staff change the picked member, and says when nobody has the name", async () => {
+    serve({
+      "GET /api/sales/catalog": json(200, CATALOG),
+      "GET /api/members?name=ana": json(200, [
+        { id: 42, name: "Ana Cruz", hasPhoto: false, expiresOn: "2026-12-30", status: "active" },
+      ]),
+      "GET /api/members?name=zed": json(200, []),
+    });
+    render(<SalePage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /^Coaching session/ }));
+    const box = () => screen.getByRole("textbox", { name: "Member name for Coaching session" });
+    fireEvent.change(box(), { target: { value: "ana" } });
+    tap("Find member for Coaching session");
+    fireEvent.click(await screen.findByRole("button", { name: "Ana Cruz · Active" }));
+    tap("Change member for Coaching session");
+
+    fireEvent.change(box(), { target: { value: "zed" } });
+    tap("Find member for Coaching session");
+    expect(await screen.findByText("No member has that name.")).toBeDefined();
+  });
+
+  it("says when no member was picked for a coaching session", async () => {
     serve({
       "GET /api/sales/catalog": json(200, CATALOG),
       "POST /api/sales": json(422, { error: "member_required" }),
     });
     render(<SalePage />);
 
-    fireEvent.click(await screen.findByRole("button", { name: /Coaching session/ }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Member number for Coaching session" }), {
-      target: { value: "42" },
-    });
+    fireEvent.click(await screen.findByRole("button", { name: /^Coaching session/ }));
     tap("Record sale");
 
     expect((await screen.findByRole("alert")).textContent).toBe(
-      "Type the member number for each coaching session.",
+      "Pick the member for each coaching session.",
     );
-    expect(sent()[1]?.body).toMatchObject({ lines: [{ productId: 3, memberId: 42 }] });
+    expect(sent()[1]?.body).toMatchObject({ lines: [{ productId: 3, memberId: null }] });
+  });
+
+  it("says when the member search can't reach the gym PC", async () => {
+    serve({ "GET /api/sales/catalog": json(200, CATALOG) });
+    render(<SalePage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /^Coaching session/ }));
+    tap("Find member for Coaching session");
+
+    expect((await screen.findByRole("alert")).textContent).toContain("Can't reach the gym PC.");
   });
 
   it("says when the items can't be loaded", async () => {
