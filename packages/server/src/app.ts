@@ -14,6 +14,7 @@ import type { GymDatabase, LocalOnlyDatabase } from "./db/client.ts";
 import { errorHandler, HttpError } from "./http/errors.ts";
 import { noStore, securityHeaders } from "./http/security-headers.ts";
 import { membersRouter } from "./members/members.routes.ts";
+import { paymentsRouter } from "./payments/payments.routes.ts";
 
 /**
  * Builds the app. clientDir is the folder Vite builds the client into (packages/client/dist), and
@@ -56,6 +57,7 @@ export function createApp({
   api.use("/staff", staffRouter(db));
   api.use("/devices", devicesRouter(db));
   api.use("/members", membersRouter(db, localOnlyDb, photosDir));
+  api.use("/payments", paymentsRouter(db));
   api.use(() => {
     throw new HttpError(404, "not_found");
   });
