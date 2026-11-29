@@ -7,6 +7,8 @@
 import type { AccountRole } from "@jeyos/shared";
 import type { ReactNode } from "react";
 
+import { CheckInByName } from "../desk/CheckInByName.tsx";
+import { DoorFeed } from "../desk/DoorFeed.tsx";
 import { RegisterMemberPage } from "../desk/RegisterMemberPage.tsx";
 import { DevicesPage } from "../owner/DevicesPage.tsx";
 import { StaffPage } from "../owner/StaffPage.tsx";
@@ -40,6 +42,9 @@ export function screensFor(role: AccountRole, screens: readonly Screen[]): Scree
 }
 
 export const SCREENS: readonly Screen[] = [
+  // Every door scan, live, with "Check in anyway" for a second visit (R14, R16, KTD10)
+  { path: "/desk/door-feed", label: "Door feed", group: "desk", element: <DoorFeed /> },
+  { path: "/desk/check-in", label: "Check in by name", group: "desk", element: <CheckInByName /> },
   {
     path: "/desk/register",
     label: "Register member",
