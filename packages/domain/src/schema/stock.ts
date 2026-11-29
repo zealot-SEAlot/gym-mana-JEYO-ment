@@ -1,6 +1,7 @@
 // Every change to a sealed item's stock count (R23, R26, R63). Built in U10.
 // A product's stock count always equals the sum of its movements' quantity changes, and stock on
 // an earlier day is the sum of the movements up to that Manila date (U10, U11)
+import { CORRECTION_REASONS } from "@jeyos/shared";
 import { sql } from "drizzle-orm";
 import { check, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
@@ -9,10 +10,9 @@ import { recordChecks, recordColumns } from "./record-columns.ts";
 import { products, saleLines } from "./sales.ts";
 
 // restock: the owner adds stock. sale: a sale line takes it. void: undoes one earlier movement.
-// correction: the owner sets the count to what is on the shelf (R63)
+// correction: the owner sets the count to what is on the shelf (R63). The correction reasons
+// live in @jeyos/shared, so the owner's correction form uses them too (U10)
 export const STOCK_MOVEMENT_KINDS = ["restock", "sale", "void", "correction"] as const;
-
-export const CORRECTION_REASONS = ["breakage", "spoiled", "miscount", "other"] as const;
 
 export const stockMovements = sqliteTable(
   "stock_movements",
