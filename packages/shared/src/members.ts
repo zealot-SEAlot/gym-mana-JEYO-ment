@@ -36,7 +36,9 @@ export const memberEmailSchema = z
   .string()
   .trim()
   .transform((typed) => (typed === "" ? null : typed.toLowerCase()))
-  .pipe(z.email("Enter an email like ana@example.com, or leave it blank").nullable());
+  .pipe(z.email("Enter an email like ana@example.com, or leave it blank").nullable())
+  // The screen sends its own checked result, where a blank email is already null
+  .nullable();
 
 // The three consent answers are separate fields, not one object, so a refused answer is named on
 // its own checkbox (validate.ts lists only top-level fields)
