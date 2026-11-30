@@ -6,7 +6,7 @@ The app saves every record to the disk before the screen says it is saved, so a 
 
 ## During the power cut
 
-1. Check members in by name from the printed member list, and write every visit, payment, and sale in the paper log with its time. (The closing-time member list arrives with U13.)
+1. Check members in by name from the printed member list, and write every visit, payment, and sale in the paper log with its time. Use the **Member list for a power cut** the desk printed at closing time (in the Front desk menu; the Door feed asks for it from the owner's closing time).
 2. Keep every paper page. Nothing gets thrown away until it has been entered.
 
 ## When the power comes back
@@ -26,7 +26,7 @@ Staff can do steps 1 to 7. If a step fails, follow the "If not" note, or call th
 7. **Check the door tablet.** Look at the door tablet and reload its page.
    - If it shows **Pair this tablet**, the owner pairs it again with [DEVICE-SETUP.md](DEVICE-SETUP.md#pair-it).
    - Scan one member card. The desk screen shows the scan. (Scanning arrives with U5 and U22.)
-8. **Enter the paper records.** Enter each visit, payment, and sale from the paper log at the time written on paper, not the time now. (The screens for entering them arrive with U13. Until then, keep the paper safe.)
+8. **Enter the paper records.** Enter each visit, payment, and sale from the paper log at the time written on paper, not the time now. Open **Enter from the paper log** in the Front desk menu, choose what the line is, and type the time written on paper in **Time on the paper log**. Staff can enter the last 24 hours; older lines need the owner. Anything the app refuses is listed in the daily report with the reason, so keep that paper page for the owner.
 9. Write today's date and your name at the bottom of the paper log page, under "entered".
 
 ## If the app does not come back
