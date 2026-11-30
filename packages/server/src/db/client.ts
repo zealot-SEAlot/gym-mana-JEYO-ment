@@ -7,6 +7,7 @@ import type { BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 
 import { registerErasureFlag } from "../audit/audit-log.ts";
+import { refuseToStartOnOtherSchema } from "../release/schema-version.ts";
 
 /**
  * The database as services use it: Drizzle's queries, plus the connection under them ($client),
@@ -38,17 +39,32 @@ export function openDatabase(filePath: string): Database.Database {
  */
 export type LocalOnlyDatabase = GymDatabase;
 
-const GYM_MIGRATIONS = fileURLToPath(new URL("./migrations/gym", import.meta.url));
-const LOCAL_ONLY_MIGRATIONS = fileURLToPath(new URL("./migrations/local-only", import.meta.url));
+/** Each file's migrations, in their own folder (schema session, block 8). The release commands read them too */
+export const GYM_MIGRATIONS = fileURLToPath(new URL("./migrations/gym", import.meta.url));
+export const LOCAL_ONLY_MIGRATIONS = fileURLToPath(
+  new URL("./migrations/local-only", import.meta.url),
+);
+
+// Opens a file at this release's schema version: a brand-new file gets every migration, and an
+// existing one must already be at this release's version, or the connection closes and it throws
+function openAtThisRelease(filePath: string, migrationsFolder: string): GymDatabase {
+  const db = drizzle({ client: openDatabase(filePath) });
+  try {
+    refuseToStartOnOtherSchema(db.$client, migrationsFolder);
+  } catch (error) {
+    db.$client.close();
+    throw error;
+  }
+  migrate(db, { migrationsFolder });
+  return db;
+}
 
 /**
- * Opens the gym database and brings it up to the newest migration, for the server and the tests.
- * U20 adds the release checks around this: a copy first, and refusing a newer schema (KTD17).
+ * Opens the gym database for the server and the tests. The upgrade command, not the server,
+ * migrates a file an older release made, after taking the pre-update copy (KTD17, U20)
  */
 export function openGymDatabase(filePath: string): GymDatabase {
-  const db = drizzle({ client: openDatabase(filePath) });
-  migrate(db, { migrationsFolder: GYM_MIGRATIONS });
-  return db;
+  return openAtThisRelease(filePath, GYM_MIGRATIONS);
 }
 
 /**
@@ -57,7 +73,5 @@ export function openGymDatabase(filePath: string): GymDatabase {
  * connection, not SQLite's ATTACH, because Drizzle can't name an attached file's tables
  */
 export function openLocalOnlyDatabase(filePath: string): LocalOnlyDatabase {
-  const db = drizzle({ client: openDatabase(filePath) });
-  migrate(db, { migrationsFolder: LOCAL_ONLY_MIGRATIONS });
-  return db;
+  return openAtThisRelease(filePath, LOCAL_ONLY_MIGRATIONS);
 }

@@ -10,6 +10,7 @@ import type Database from "better-sqlite3";
 import { is } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import { readMigrationFiles } from "drizzle-orm/migrator";
 import { getTableConfig, SQLiteTable } from "drizzle-orm/sqlite-core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -24,6 +25,27 @@ const tables = Object.values(schema)
   .filter((value) => value !== schema.localAuditPersonalValues)
   .filter((value) => is(value, SQLiteTable))
   .map((table) => getTableConfig(table));
+
+// Every trigger the hand-written migrations create, less any a later one drops on purpose.
+// drizzle-kit rebuilds a table it can't ALTER by copying it to __new_<table>, dropping the old
+// one, and renaming, and dropping a table deletes its triggers without a word (U20). A rebuild
+// that forgets to write them again fails here
+function triggersWritten(migrationsFolder: string): string[] {
+  const names = new Set<string>();
+  for (const migration of readMigrationFiles({ migrationsFolder })) {
+    for (const statement of migration.sql) {
+      const created = /CREATE TRIGGER (\w+)/.exec(statement)?.[1];
+      const dropped = /DROP TRIGGER (?:IF EXISTS )?(\w+)/.exec(statement)?.[1];
+      if (created !== undefined) {
+        names.add(created);
+      }
+      if (dropped !== undefined) {
+        names.delete(dropped);
+      }
+    }
+  }
+  return [...names].sort();
+}
 
 describe("migrations", () => {
   let folder: string;
@@ -49,8 +71,8 @@ describe("migrations", () => {
     return db;
   }
 
-  // Tables and indexes in the file, leaving out SQLite's own and drizzle's migration record
-  function namesOf(db: Database.Database, type: "table" | "index"): string[] {
+  // Tables, indexes, or triggers in the file, leaving out SQLite's own and drizzle's migration record
+  function namesOf(db: Database.Database, type: "table" | "index" | "trigger"): string[] {
     return db
       .prepare<[string], { name: string }>(
         "SELECT name FROM sqlite_master WHERE type = ? AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '__drizzle%' ORDER BY name",
@@ -85,6 +107,12 @@ describe("migrations", () => {
         ...table.columns.filter((column) => column.isUnique).map((column) => column.uniqueName),
       ]);
       expect(namesOf(db, "index")).toEqual(indexes.sort());
+    });
+
+    it("keeps every trigger the migrations wrote, after all of them run", () => {
+      const db = migrated("gym.db", GYM_MIGRATIONS);
+
+      expect(namesOf(db, "trigger")).toEqual(triggersWritten(GYM_MIGRATIONS));
     });
 
     it("holds the one system state row, and refuses a second", () => {
@@ -139,6 +167,12 @@ describe("migrations", () => {
   });
 
   describe("local-only file", () => {
+    it("keeps every trigger the migrations wrote, after all of them run", () => {
+      const db = migrated("local-only.db", LOCAL_ONLY_MIGRATIONS);
+
+      expect(namesOf(db, "trigger")).toEqual(triggersWritten(LOCAL_ONLY_MIGRATIONS));
+    });
+
     it("holds only member details and their audit values, so no other gym data stays off the online backup", () => {
       const db = migrated("local-only.db", LOCAL_ONLY_MIGRATIONS);
 
