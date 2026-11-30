@@ -11,6 +11,7 @@ import { setupRouter } from "./auth/setup.ts";
 import { loadSession, signInRouter } from "./auth/sign-in.ts";
 import { staffRouter } from "./auth/staff.ts";
 import { checkInsRouter } from "./checkins/checkin.routes.ts";
+import { correctionsRouter } from "./corrections/corrections.routes.ts";
 import type { GymDatabase, LocalOnlyDatabase } from "./db/client.ts";
 import { deskFeedRouter } from "./events/desk-feed.ts";
 import { errorHandler, HttpError } from "./http/errors.ts";
@@ -74,6 +75,7 @@ export function createApp({
   api.use("/sales", salesRouter(db));
   api.use("/reports", reportsRouter(db, localOnlyDb));
   api.use("/outage", outageRouter(db, localOnlyDb));
+  api.use("/corrections", correctionsRouter(db, localOnlyDb));
   api.use(() => {
     throw new HttpError(404, "not_found");
   });
