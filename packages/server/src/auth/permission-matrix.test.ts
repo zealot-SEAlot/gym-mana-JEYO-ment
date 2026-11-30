@@ -78,7 +78,8 @@ const EXPECTED: Record<string, Access[]> = {
   "PATCH /api/plans/:id": ["owner"],
   "GET /api/plans/day-pass-price": ["owner", "staff"],
   "PATCH /api/plans/day-pass-price": ["owner"],
-  // Staff take renewals at the desk; voids and back-entries come with U12 and U13 (KTD19)
+  // Staff take renewals at the desk; the owner voids them under /api/corrections (U12), and
+  // back-entries come with U13 (KTD19)
   "POST /api/renewals": ["owner", "staff"],
   // The desk rings up sales; the door tablet never sees money (R27, R42)
   "GET /api/sales/catalog": ["owner", "staff"],
@@ -106,6 +107,16 @@ const EXPECTED: Record<string, Access[]> = {
   "POST /api/outage/renewals": ["owner", "staff"],
   "POST /api/outage/day-passes": ["owner", "staff"],
   "POST /api/outage/sales": ["owner", "staff"],
+  // Voids and corrections are the owner's alone (R4, R41): staff can't undo a sale to hide
+  // missing cash, or change how a payment was made
+  "GET /api/corrections": ["owner"],
+  "POST /api/corrections/check-ins/:id/void": ["owner"],
+  "POST /api/corrections/payments/:id/void": ["owner"],
+  "POST /api/corrections/sales/:id/void": ["owner"],
+  "POST /api/corrections/day-passes/:id/void": ["owner"],
+  "POST /api/corrections/restocks/:id/void": ["owner"],
+  "POST /api/corrections/carried-over-expiries/:id/void": ["owner"],
+  "PATCH /api/corrections/payments/:id": ["owner"],
   "GET /{*path}": ["anyone"],
 };
 

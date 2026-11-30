@@ -1,7 +1,8 @@
 // One payment service for every peso the gym takes: memberships, day passes, and sales (R27,
 // KTD19). Built in U6. It never runs on its own: renewals (U7), day passes (U9), and sales (U10)
 // call recordPayment inside their own transaction, so a payment is saved together with what it
-// paid for, or not at all. The owner's corrections (U12) call voidPayment the same way.
+// paid for, or not at all. The owners of what was paid for call voidPayment the same way, and
+// the owner's corrections screen (U12) calls correctPayment to fix a wrong method or reference.
 import { payments } from "@jeyos/domain";
 import type { PAYMENT_KINDS } from "@jeyos/domain";
 import type { Payment } from "@jeyos/shared";
@@ -119,4 +120,72 @@ export function voidPayment(
     after: { voided: true },
   });
   return "voided";
+}
+
+/**
+ * Corrects how a payment was made, such as cash typed in for a GCash transfer (R41, U12 step 4),
+ * with a `correct` audit row holding the method and reference before and after, and the reason
+ * (KTD9). The amount never changes. The new reference goes through the same duplicate check as a
+ * new payment (payments_reference_number), so a reference already on file is refused with
+ * HttpError 409 "reference_on_file". A voided payment can't be corrected, and a correction that
+ * changes nothing saves nothing. Only the owner may correct; U12's route checks that.
+ */
+export function correctPayment(
+  gym: GymDatabase,
+  paymentId: number,
+  by: Pick<SignedIn, "accountId" | "displayName">,
+  correction: Payment,
+  reason: string,
+): "corrected" | "unchanged" | "already_voided" | "payment_not_found" {
+  return gym.transaction(() => {
+    const payment = gym
+      .select({
+        method: payments.method,
+        referenceNumber: payments.referenceNumber,
+        manilaDate: payments.manilaDate,
+        voided: payments.voided,
+      })
+      .from(payments)
+      .where(eq(payments.id, paymentId))
+      .get();
+    if (payment === undefined) {
+      return "payment_not_found";
+    }
+    if (payment.voided) {
+      return "already_voided";
+    }
+    const before = { method: payment.method, referenceNumber: payment.referenceNumber };
+    const after = { method: correction.method, referenceNumber: correction.referenceNumber };
+    if (before.method === after.method && before.referenceNumber === after.referenceNumber) {
+      return "unchanged";
+    }
+    try {
+      // Only while it isn't voided, so a void at the same moment wins and nothing is corrected
+      const { changes } = gym
+        .update(payments)
+        .set(after)
+        .where(and(eq(payments.id, paymentId), eq(payments.voided, false)))
+        .run();
+      if (changes === 0) {
+        return "already_voided";
+      }
+    } catch (error) {
+      // The same database rule as recordPayment's: another payment that isn't voided has it
+      if (error instanceof Database.SqliteError && error.code === "SQLITE_CONSTRAINT_UNIQUE") {
+        throw new HttpError(409, "reference_on_file");
+      }
+      throw error;
+    }
+    writeAudit(gym, {
+      tableName: "payments",
+      rowId: paymentId,
+      action: "correct",
+      account: { id: by.accountId, displayName: by.displayName },
+      recordManilaDate: payment.manilaDate,
+      reason,
+      before,
+      after,
+    });
+    return "corrected";
+  });
 }

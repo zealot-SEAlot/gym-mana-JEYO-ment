@@ -4,7 +4,7 @@
 // slip to print or for the walk-in to photograph, good for one door entry that day (R20).
 // With afterOutage, it types in a pass sold during a power cut from the paper log, at the paper's
 // time, and prints no slip: the walk-in already went in while the system was down (U13).
-import { formatCentavos, PAYMENT_METHODS, paperDayPassSchema, paymentSchema } from "@jeyos/shared";
+import { formatCentavos, paperDayPassSchema, paymentSchema } from "@jeyos/shared";
 import type { PaymentMethod } from "@jeyos/shared";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
@@ -12,12 +12,11 @@ import type { FormEvent } from "react";
 import { api, ApiError } from "../api.ts";
 import {
   BACK_ENTRY_WORDS,
+  PaidBy,
+  PaperTimeField,
   errorMessage,
   fieldErrorsOf,
   longDate,
-  METHOD_WORDS,
-  PaperTimeField,
-  TextField,
 } from "../forms.tsx";
 import type { FieldErrors } from "../forms.tsx";
 import { DayPassSlip } from "../print/DayPassSlip.tsx";
@@ -156,34 +155,13 @@ function SellForm({ onSold, afterOutage }: { onSold: (sold: Sold) => void; after
           ? "Loading the price…"
           : `Price: ${formatCentavos(priceCentavos)}. Take the payment first.`}
       </p>
-      {/* The same "Paid by" box as the Renew screen (U7) */}
-      <label>
-        Paid by
-        <select
-          value={method}
-          onChange={(event) => {
-            setMethod(event.target.value as PaymentMethod);
-          }}
-        >
-          {PAYMENT_METHODS.map((name) => (
-            <option key={name} value={name}>
-              {METHOD_WORDS[name]}
-            </option>
-          ))}
-        </select>
-      </label>
-      {method !== "cash" && (
-        <TextField
-          label="Reference number"
-          name="referenceNumber"
-          autoComplete="off"
-          value={referenceNumber}
-          onChange={(event) => {
-            setReferenceNumber(event.target.value);
-          }}
-          errors={fieldErrors.referenceNumber}
-        />
-      )}
+      <PaidBy
+        method={method}
+        onMethod={setMethod}
+        referenceNumber={referenceNumber}
+        onReferenceNumber={setReferenceNumber}
+        errors={fieldErrors.referenceNumber}
+      />
       <button type="submit" disabled={busy || priceCentavos === null}>
         {busy ? "Selling…" : afterOutage ? "Save paper day pass" : "Sell day pass"}
       </button>

@@ -174,6 +174,50 @@ export function carryOverExpiry(
   return "saved";
 }
 
+/**
+ * Voids a carried-over date copied wrongly from the logbook, with an audit row naming who and why
+ * (KTD9, R41). The replay then leaves it out (KTD8), and the owner can enter the right date, since
+ * only a non-voided entry counts toward one per member. An entry already voided is left alone.
+ * Only the owner may void; U12's route checks that.
+ */
+export function voidCarriedOverExpiry(
+  gym: GymDatabase,
+  entryId: number,
+  by: Pick<SignedIn, "accountId" | "displayName">,
+  reason: string,
+): "voided" | "already_voided" | "carried_over_expiry_not_found" {
+  return gym.transaction(() => {
+    const entry = gym
+      .select({ manilaDate: carriedOverExpiries.manilaDate })
+      .from(carriedOverExpiries)
+      .where(eq(carriedOverExpiries.id, entryId))
+      .get();
+    if (entry === undefined) {
+      return "carried_over_expiry_not_found";
+    }
+    // Changes the row only if it isn't voided yet, so two voids at once void it once
+    const { changes } = gym
+      .update(carriedOverExpiries)
+      .set({ voided: true })
+      .where(and(eq(carriedOverExpiries.id, entryId), eq(carriedOverExpiries.voided, false)))
+      .run();
+    if (changes === 0) {
+      return "already_voided";
+    }
+    writeAudit(gym, {
+      tableName: "carried_over_expiries",
+      rowId: entryId,
+      action: "void",
+      account: { id: by.accountId, displayName: by.displayName },
+      recordManilaDate: entry.manilaDate,
+      reason,
+      before: { voided: false },
+      after: { voided: true },
+    });
+    return "voided";
+  });
+}
+
 /** The member's last active day as a Manila date, or null when they have never been active. */
 export function expiryOf(gym: GymDatabase, memberId: number): string | null {
   return expiryDate(ledgersOf(gym, { memberIds: [memberId] }).get(memberId) ?? EMPTY_LEDGER);

@@ -1,5 +1,6 @@
 // Pieces every form uses: a labelled text field that shows its own error messages, and the step that
 // groups a shared schema's complaints by field. Sign-in, setup, staff, and pairing forms all use them.
+import { PAYMENT_METHODS } from "@jeyos/shared";
 import type { PaymentMethod } from "@jeyos/shared";
 import { useId } from "react";
 import type { InputHTMLAttributes } from "react";
@@ -32,7 +33,8 @@ export function errorMessage(error: unknown, words: Partial<Record<string, strin
   return "Something went wrong. Try again.";
 }
 
-// How each payment method is named on the payment forms: renewals (U7) and day passes (U9)
+// How each payment method is named on the payment forms: renewals (U7), day passes (U9), and
+// payment corrections (U12)
 export const METHOD_WORDS: Record<PaymentMethod, string> = {
   cash: "Cash",
   gcash: "GCash",
@@ -146,3 +148,53 @@ export const BACK_ENTRY_WORDS: Partial<Record<string, string>> = {
     "This is more than 24 hours old, so only the owner can enter it. Keep the paper page for the owner; the daily report lists this try.",
   entry_in_future: "That time hasn't happened yet. Check the date and time on the paper log.",
 };
+
+/**
+ * The "Paid by" box and, for GCash or Maya, the reference number box, as every form that takes
+ * money shows them (R27). The rules themselves live in paymentSchema (shared).
+ */
+export function PaidBy({
+  method,
+  onMethod,
+  referenceNumber,
+  onReferenceNumber,
+  errors,
+}: {
+  method: PaymentMethod;
+  onMethod: (method: PaymentMethod) => void;
+  referenceNumber: string;
+  onReferenceNumber: (referenceNumber: string) => void;
+  errors?: string[] | undefined;
+}) {
+  return (
+    <>
+      <label>
+        Paid by
+        <select
+          value={method}
+          onChange={(event) => {
+            onMethod(event.target.value as PaymentMethod);
+          }}
+        >
+          {PAYMENT_METHODS.map((name) => (
+            <option key={name} value={name}>
+              {METHOD_WORDS[name]}
+            </option>
+          ))}
+        </select>
+      </label>
+      {method !== "cash" && (
+        <TextField
+          label="Reference number"
+          name="referenceNumber"
+          autoComplete="off"
+          value={referenceNumber}
+          onChange={(event) => {
+            onReferenceNumber(event.target.value);
+          }}
+          errors={errors}
+        />
+      )}
+    </>
+  );
+}

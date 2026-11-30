@@ -19,6 +19,7 @@ import { RenewPage } from "../desk/RenewPage.tsx";
 import { SalePage } from "../desk/SalePage.tsx";
 import { SellDayPass } from "../desk/SellDayPass.tsx";
 import { ClosingTimeSetting } from "../owner/ClosingTimeSetting.tsx";
+import { CorrectionsPage } from "../owner/CorrectionsPage.tsx";
 import { DevicesPage } from "../owner/DevicesPage.tsx";
 import { MemberCodesPage } from "../owner/MemberCodesPage.tsx";
 import { PlansPage } from "../owner/PlansPage.tsx";
@@ -143,5 +144,12 @@ export const SCREENS: readonly Screen[] = [
     label: "Closing time",
     group: "owner",
     element: <ClosingTimeSetting />,
+  },
+  // Voids and payment corrections are the owner's alone (R4, R41); also opened from the daily report
+  {
+    path: "/owner/corrections",
+    label: "Corrections",
+    group: "owner",
+    element: <CorrectionsPage />,
   },
 ];

@@ -3,13 +3,7 @@
 // the plan on the server, never from this screen (R4), and the answer gives the new expiry.
 // With afterOutage, it types in a renewal from the power cut's paper log at the paper's time, and
 // shows the expiry before and after first, warning when the member has paid again since (U13).
-import {
-  formatCentavos,
-  PAYMENT_METHODS,
-  paperRenewalSchema,
-  renewalSchema,
-  STATUS_WORDS,
-} from "@jeyos/shared";
+import { formatCentavos, paperRenewalSchema, renewalSchema, STATUS_WORDS } from "@jeyos/shared";
 import type { MembershipStatus, PaymentMethod, PlanLengthUnit } from "@jeyos/shared";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
@@ -18,12 +12,11 @@ import { Link, useSearchParams } from "react-router";
 import { api, ApiError } from "../api.ts";
 import {
   BACK_ENTRY_WORDS,
+  PaidBy,
+  PaperTimeField,
   errorMessage,
   fieldErrorsOf,
   longDate,
-  METHOD_WORDS,
-  PaperTimeField,
-  TextField,
 } from "../forms.tsx";
 import type { FieldErrors } from "../forms.tsx";
 
@@ -292,32 +285,13 @@ function RenewForm({
       {fieldErrors.planId !== undefined && (
         <p className="field-error">{fieldErrors.planId.join(" ")}</p>
       )}
-      <label>
-        Paid by
-        <select
-          value={method}
-          onChange={(event) => {
-            setMethod(event.target.value as PaymentMethod);
-          }}
-        >
-          {PAYMENT_METHODS.map((name) => (
-            <option key={name} value={name}>
-              {METHOD_WORDS[name]}
-            </option>
-          ))}
-        </select>
-      </label>
-      {method !== "cash" && (
-        <TextField
-          label="Reference number"
-          autoComplete="off"
-          value={referenceNumber}
-          onChange={(event) => {
-            setReferenceNumber(event.target.value);
-          }}
-          errors={fieldErrors.referenceNumber}
-        />
-      )}
+      <PaidBy
+        method={method}
+        onMethod={setMethod}
+        referenceNumber={referenceNumber}
+        onReferenceNumber={setReferenceNumber}
+        errors={fieldErrors.referenceNumber}
+      />
       <button type="submit" disabled={busy || plans.length === 0}>
         {busy ? "Renewing…" : afterOutage ? "Check the new expiry" : "Renew"}
       </button>
