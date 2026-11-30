@@ -24,7 +24,7 @@ describe("readConfig", () => {
     expect(() => readConfig({ JEYOS_DATA_DIR: dataDir, JEYOS_PORT: port })).toThrow("JEYOS_PORT");
   });
 
-  it("keeps the certificate, its key, the setup secret, and the photos inside the data folder", () => {
+  it("keeps the certificate, its key, the setup secret, the photos, both databases, and the update copies inside the data folder", () => {
     const config = readConfig({ JEYOS_DATA_DIR: dataDir, JEYOS_PORT: "8443" });
 
     expect(config.port).toBe(8443);
@@ -32,5 +32,8 @@ describe("readConfig", () => {
     expect(config.keyFile).toBe(join(dataDir, "tls", "server.key"));
     expect(config.setupSecretFile).toBe(join(dataDir, "setup-secret.txt"));
     expect(config.photosDir).toBe(join(dataDir, "photos"));
+    expect(config.gymDbFile).toBe(join(dataDir, "gym.db"));
+    expect(config.localOnlyDbFile).toBe(join(dataDir, "local-only.db"));
+    expect(config.updateCopiesDir).toBe(join(dataDir, "update-copies"));
   });
 });

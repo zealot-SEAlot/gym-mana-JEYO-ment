@@ -7,8 +7,13 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["packages/*/src/**/*.{ts,tsx}"],
-      // Entry files only start the program; the end-to-end test (U22) covers them
-      exclude: ["packages/server/src/index.ts", "packages/client/src/main.tsx"],
+      // Entry files only start the program; the end-to-end test (U22) covers the server and the
+      // client, and the update runbook's rollback drill covers the release command (U20)
+      exclude: [
+        "packages/server/src/index.ts",
+        "packages/server/src/release/release-command.ts",
+        "packages/client/src/main.tsx",
+      ],
       reporter: ["text", "html"],
       thresholds: {
         lines: 80,
