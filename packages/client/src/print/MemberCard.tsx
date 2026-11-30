@@ -3,7 +3,19 @@
 // comes from the server's guarded route, so the code itself never sits in this page's script.
 import { GYM_NAME } from "@jeyos/shared";
 
-export function MemberCard({ memberId, name }: { memberId: number; name: string }) {
+/**
+ * version changes when the member's code is replaced (U8), so the browser fetches the new QR
+ * picture instead of showing the one it already has for the same address.
+ */
+export function MemberCard({
+  memberId,
+  name,
+  version = 0,
+}: {
+  memberId: number;
+  name: string;
+  version?: number;
+}) {
   return (
     <section aria-label="Member card">
       <h2>Member card</h2>
@@ -11,7 +23,7 @@ export function MemberCard({ memberId, name }: { memberId: number; name: string 
         <p className="member-card-gym">{GYM_NAME}</p>
         <img
           className="member-card-qr"
-          src={`/api/members/${memberId}/qr.svg`}
+          src={`/api/members/${memberId}/qr.svg${version === 0 ? "" : `?v=${String(version)}`}`}
           alt={`QR code for ${name}`}
         />
         <p className="member-card-name">{name}</p>

@@ -141,7 +141,7 @@ describe("desk feed", () => {
         .jpeg()
         .toBuffer(),
     );
-    await saveMemberPhoto(gym, localOnly, join(folder, "photos"), ana.id, jpeg!);
+    saveMemberPhoto(gym, localOnly, join(folder, "photos"), ana.id, jpeg!, OWNER, new Date());
     const feed = await openFeed();
     expect(feed.response.headers.get("Content-Type")).toMatch(/^text\/event-stream/);
 

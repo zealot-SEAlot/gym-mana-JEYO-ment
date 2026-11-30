@@ -92,6 +92,8 @@ describe("member routes", () => {
       phone: "09171234567",
       email: null,
       hasPhoto: false,
+      onlineBackup: true,
+      reminders: true,
       // No carried-over date or renewal yet, so never active
       expiresOn: null,
       status: "expired",
@@ -209,7 +211,7 @@ describe("member routes", () => {
 
       expect(readdirSync(join(photosDir, "..")).sort()).toEqual(["photos"]);
       expect(readdirSync(join(photosDir, "online-backup"))).toEqual([
-        expect.stringMatching(/^[0-9a-f]{32}\.jpg$/) as unknown,
+        expect.stringMatching(/^\d+-[0-9a-f]{32}\.jpg$/) as unknown,
       ]);
     });
 
@@ -229,11 +231,12 @@ describe("member routes", () => {
       expect(readdirSync(join(photosDir, ".."))).toEqual([]);
     });
 
-    it("refuses a second photo, and answers not found for a member or photo that doesn't exist", async () => {
+    it("replaces a photo, and answers not found for a member or photo that doesn't exist", async () => {
       const { body } = await register();
       await upload(body.id, await photo());
 
-      expect((await upload(body.id, await photo())).status).toBe(409);
+      expect((await upload(body.id, await photo())).status).toBe(204);
+      expect(readdirSync(join(photosDir, "online-backup"))).toHaveLength(1);
       expect((await upload(999, await photo())).status).toBe(404);
       const { body: other } = await register({ ...FORM, name: "Ben Reyes" });
       expect(await (await call("GET", `/members/${String(other.id)}/photo`)).json()).toEqual({
@@ -297,6 +300,77 @@ describe("member routes", () => {
         details: { fields: { expiresOn: ["Enter a date like 2026-10-30"] } },
       });
       expect((await carryOver(999, "2026-10-30")).status).toBe(404);
+    });
+  });
+
+  describe("edits, codes, and erasure (U8)", () => {
+    const member = async (id: unknown, as = staff) =>
+      (await call("GET", `/members/${String(id)}`, undefined, as)).json() as Promise<
+        Record<string, unknown>
+      >;
+
+    it("lets staff change the phone, refuses them a new name, and lets the owner rename", async () => {
+      const { body } = await register();
+      const path = `/members/${String(body.id)}`;
+
+      expect((await call("PATCH", path, { phone: "0918 765 4321" })).status).toBe(204);
+      const refused = await call("PATCH", path, { name: "Ana Santos" });
+      expect(refused.status).toBe(403);
+      expect(await refused.json()).toEqual({ error: "name_needs_owner" });
+      expect((await call("PATCH", path, { name: "Ana Santos" }, owner)).status).toBe(204);
+
+      expect(await member(body.id)).toMatchObject({ name: "Ana Santos", phone: "09187654321" });
+      expect((await call("PATCH", path, { phone: "12" })).status).toBe(400);
+      expect((await call("PATCH", "/members/999", { phone: "0918 765 4321" })).status).toBe(404);
+    });
+
+    it("records a new backup answer and moves the details to the local-only file", async () => {
+      const { body } = await register();
+
+      const response = await call("POST", `/members/${String(body.id)}/consents`, {
+        consentTextVersion: CONSENT_TEXT.version,
+        onlineBackup: false,
+        reminders: false,
+      });
+
+      expect(response.status).toBe(204);
+      expect(await member(body.id)).toMatchObject({ onlineBackup: false, reminders: false });
+      expect(sqlite.prepare("SELECT count(*) AS n FROM member_details").get()).toEqual({ n: 0 });
+    });
+
+    it("replaces a lost card's code, so the card screen draws a different QR code", async () => {
+      const { body } = await register();
+      const qr = async () => (await call("GET", `/members/${String(body.id)}/qr.svg`)).text();
+      const before = await qr();
+
+      expect((await call("POST", `/members/${String(body.id)}/code`)).status).toBe(204);
+
+      expect(await qr()).not.toBe(before);
+      expect((await member(body.id)).code).not.toBe(body.code);
+      expect((await call("POST", "/members/999/code")).status).toBe(404);
+    });
+
+    it("lets the owner replace every code, and refuses staff", async () => {
+      await register();
+      await register({ ...FORM, name: "Ben Reyes" });
+
+      expect((await call("POST", "/members/codes", undefined, staff)).status).toBe(403);
+      const response = await call("POST", "/members/codes", undefined, owner);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ replaced: 2 });
+    });
+
+    it("lets the owner erase a member, refuses staff, and needs a reason", async () => {
+      const { body } = await register();
+      const path = `/members/${String(body.id)}/erasure`;
+
+      expect((await call("POST", path, { reason: "Asked in writing" }, staff)).status).toBe(403);
+      expect((await call("POST", path, { reason: " " }, owner)).status).toBe(400);
+      expect((await call("POST", path, { reason: "Asked in writing" }, owner)).status).toBe(204);
+
+      expect((await call("GET", `/members/${String(body.id)}`)).status).toBe(404);
+      expect((await call("POST", path, { reason: "Again" }, owner)).status).toBe(404);
+      expect((await call("POST", "/members/abc/erasure", { reason: "x" }, owner)).status).toBe(404);
     });
   });
 });

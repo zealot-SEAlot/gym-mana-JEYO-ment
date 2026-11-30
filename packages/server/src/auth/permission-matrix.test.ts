@@ -44,10 +44,19 @@ const EXPECTED: Record<string, Access[]> = {
   // Check-in by name (R16), and the member list with each status color (R10, R12)
   "GET /api/members": ["owner", "staff"],
   "GET /api/members/:id": ["owner", "staff"],
+  // Staff fix contact details; the route itself refuses a new name from staff (R59)
+  "PATCH /api/members/:id": ["owner", "staff"],
   "GET /api/members/:id/qr.svg": ["owner", "staff"],
   // Faces too: the door gets a photo only inside its own scan answer (U5)
   "POST /api/members/:id/photo": ["owner", "staff"],
   "GET /api/members/:id/photo": ["owner", "staff"],
+  // A member's change of mind about the backup, told at the desk (R8)
+  "POST /api/members/:id/consents": ["owner", "staff"],
+  // A lost or shared card is replaced at the desk (R9)
+  "POST /api/members/:id/code": ["owner", "staff"],
+  // Every card stops working at once, and erasure can't be undone: the owner's alone (R9, R62)
+  "POST /api/members/codes": ["owner"],
+  "POST /api/members/:id/erasure": ["owner"],
   // Making a member active without a payment is the owner's alone (R4, R44)
   "POST /api/members/:id/carried-over-expiry": ["owner"],
   // The desk checks the day's takings; the door tablet never sees money (R27, R42)

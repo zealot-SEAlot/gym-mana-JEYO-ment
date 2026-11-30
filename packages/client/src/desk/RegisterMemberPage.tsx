@@ -170,8 +170,11 @@ function RegisterForm({ onRegistered }: { onRegistered: (member: Registered) => 
   );
 }
 
-/** A tick box whose label is the consent sentence, with its error read out like a text field's. */
-function Checkbox({
+/**
+ * A tick box whose label is the consent sentence, with its error read out like a text field's.
+ * The member page uses it too, for a change of mind (U8).
+ */
+export function Checkbox({
   checked,
   onChange,
   disabled = false,
@@ -250,8 +253,17 @@ function RegisteredMember({
 /**
  * The optional photo (R8). On a phone or tablet the button opens the back camera; on the gym PC it
  * opens a file picker. The server checks and shrinks the picture, so anything goes up as picked.
+ * The member page uses it to replace a photo (R59), with its own heading.
  */
-function PhotoForm({ memberId, onSaved }: { memberId: number; onSaved: () => void }) {
+export function PhotoForm({
+  memberId,
+  onSaved,
+  heading = "Photo (optional)",
+}: {
+  memberId: number;
+  onSaved: () => void;
+  heading?: string;
+}) {
   const [photo, setPhoto] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -273,7 +285,6 @@ function PhotoForm({ memberId, onSaved }: { memberId: number; onSaved: () => voi
           not_a_photo: "That file isn't a photo. Use a JPEG, PNG, or WebP picture.",
           // express.raw stops at 10 MB with 413, which errors.ts sends as bad_request
           bad_request: "That photo is too big. Use one under 10 MB.",
-          photo_exists: "This member already has a photo.",
         }),
       );
     } finally {
@@ -287,7 +298,7 @@ function PhotoForm({ memberId, onSaved }: { memberId: number; onSaved: () => voi
         void save(event);
       }}
     >
-      <h2>Photo (optional)</h2>
+      <h2>{heading}</h2>
       <p>The door and desk show it at each check-in. A member may say no.</p>
       {error !== null && <p role="alert">{error}</p>}
       <label>

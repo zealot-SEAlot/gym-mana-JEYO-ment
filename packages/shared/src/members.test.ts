@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { carryOverExpirySchema, CONSENT_TEXT, registerMemberSchema } from "./members.ts";
+import {
+  carryOverExpirySchema,
+  consentChangeSchema,
+  CONSENT_TEXT,
+  editMemberSchema,
+  eraseMemberSchema,
+  registerMemberSchema,
+} from "./members.ts";
 
 // A filled-in form that passes; each test changes one thing
 const form = {
@@ -93,4 +100,41 @@ describe("carryOverExpirySchema", () => {
       ).toEqual({ expiresOn: ["Enter a date like 2026-10-30"] });
     },
   );
+});
+
+describe("editMemberSchema", () => {
+  it("cleans each field it gets the same way as registration, and leaves out the rest", () => {
+    expect(editMemberSchema.parse({ phone: "+63 917 123 4567", email: "" })).toEqual({
+      phone: "09171234567",
+      email: null,
+    });
+    expect(editMemberSchema.parse({})).toEqual({});
+  });
+
+  it("refuses an empty name", () => {
+    expect(z.flattenError(editMemberSchema.safeParse({ name: " " }).error!).fieldErrors).toEqual({
+      name: ["Enter the member's name"],
+    });
+  });
+});
+
+describe("consentChangeSchema", () => {
+  const answers = { consentTextVersion: CONSENT_TEXT.version, onlineBackup: false };
+
+  it("accepts withdrawing the online backup, and refuses reminders without it", () => {
+    expect(consentChangeSchema.safeParse({ ...answers, reminders: false }).success).toBe(true);
+    expect(
+      z.flattenError(consentChangeSchema.safeParse({ ...answers, reminders: true }).error!)
+        .fieldErrors,
+    ).toEqual({ reminders: ["Reminders need the online backup"] });
+  });
+});
+
+describe("eraseMemberSchema", () => {
+  it("needs a reason", () => {
+    expect(eraseMemberSchema.parse({ reason: " asked in writing " })).toEqual({
+      reason: "asked in writing",
+    });
+    expect(eraseMemberSchema.safeParse({ reason: "" }).success).toBe(false);
+  });
 });

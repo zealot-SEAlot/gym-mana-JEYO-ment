@@ -56,6 +56,8 @@ describe("members service", () => {
       phone: "09171234567",
       email: "ana@example.com",
       hasPhoto: false,
+      onlineBackup: true,
+      reminders: false,
     });
     expect(
       sqlite

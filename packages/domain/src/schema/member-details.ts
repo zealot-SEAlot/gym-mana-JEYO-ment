@@ -1,6 +1,7 @@
 // A member's personal details (R8, R59, R62). Built in U4.
-// This file holds only this table because the local-only file's migration reads it on its own
-// (schema session, block 8). Anything added here also lands in the local-only file
+// This file holds only this table because the local-only file's migration reads it, with
+// local-only-audit.ts, on its own (schema session, block 8). Anything added here also lands in the
+// local-only file
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 // One row per member. It lives in the gym database for a member who agreed to the online backup,

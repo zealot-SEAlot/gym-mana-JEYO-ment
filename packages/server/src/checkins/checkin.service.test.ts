@@ -115,7 +115,7 @@ describe("check-in service", () => {
         .jpeg()
         .toBuffer(),
     );
-    await saveMemberPhoto(gym, localOnly, photosDir, ana.id, jpeg!);
+    saveMemberPhoto(gym, localOnly, photosDir, ana.id, jpeg!, OWNER, AT_6AM);
 
     const { result } = await scan(ana.code, AT_6AM);
 

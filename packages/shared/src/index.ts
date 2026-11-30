@@ -20,7 +20,12 @@ export {
 export { pairDeviceSchema } from "./devices.ts";
 export {
   carryOverExpirySchema,
+  type ConsentChange,
+  consentChangeSchema,
   CONSENT_TEXT,
+  type EditMember,
+  editMemberSchema,
+  eraseMemberSchema,
   type RegisterMember,
   registerMemberSchema,
 } from "./members.ts";

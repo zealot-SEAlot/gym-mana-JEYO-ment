@@ -40,6 +40,22 @@ export const memberEmailSchema = z
   // The screen sends its own checked result, where a blank email is already null
   .nullable();
 
+// The version of CONSENT_TEXT the screen showed. A desk page left open across an update shows the
+// old text, so the server refuses it instead of recording the wrong version
+const consentTextVersionSchema = z.literal(
+  CONSENT_TEXT.version,
+  "Reload the page to see the current consent text",
+);
+
+// The database refuses this too (consents_reminders_need_backup); this names the checkbox
+const remindersNeedBackup: [
+  (answers: { onlineBackup: boolean; reminders: boolean }) => boolean,
+  { path: string[]; message: string },
+] = [
+  (answers) => !answers.reminders || answers.onlineBackup,
+  { path: ["reminders"], message: "Reminders need the online backup" },
+];
+
 // The three consent answers are separate fields, not one object, so a refused answer is named on
 // its own checkbox (validate.ts lists only top-level fields)
 export const registerMemberSchema = z
@@ -47,23 +63,46 @@ export const registerMemberSchema = z
     name: memberNameSchema,
     phone: memberPhoneSchema,
     email: memberEmailSchema,
-    // The version of CONSENT_TEXT the screen showed. A desk page left open across an update shows
-    // the old text, so the server refuses it instead of recording the wrong version
-    consentTextVersion: z.literal(
-      CONSENT_TEXT.version,
-      "Reload the page to see the current consent text",
-    ),
+    consentTextVersion: consentTextVersionSchema,
     storeOnGymPc: z.literal(true, "The member must agree to this to register"),
     onlineBackup: z.boolean(),
     reminders: z.boolean(),
   })
-  // The database refuses this too (consents_reminders_need_backup); this names the checkbox
-  .refine((form) => !form.reminders || form.onlineBackup, {
-    path: ["reminders"],
-    message: "Reminders need the online backup",
-  });
+  .refine(...remindersNeedBackup);
 
 export type RegisterMember = z.infer<typeof registerMemberSchema>;
+
+// The member page's contact form (R59, U8). A field left out isn't changed. Only the owner may
+// change the name: the server refuses a new name from staff
+export const editMemberSchema = z.object({
+  name: memberNameSchema.optional(),
+  phone: memberPhoneSchema.optional(),
+  email: memberEmailSchema.optional(),
+});
+
+export type EditMember = z.infer<typeof editMemberSchema>;
+
+// A member's change of mind about the online backup or reminders (R8, U8). Keeping their details
+// on the gym PC stays required, so it isn't asked again; leaving altogether is the owner's erasure
+export const consentChangeSchema = z
+  .object({
+    consentTextVersion: consentTextVersionSchema,
+    onlineBackup: z.boolean(),
+    reminders: z.boolean(),
+  })
+  .refine(...remindersNeedBackup);
+
+export type ConsentChange = z.infer<typeof consentChangeSchema>;
+
+// Why the owner erased a member (R62), kept in the audit log like a void's reason. The rest of the
+// member's details are erased, so the box asks for no name
+export const eraseMemberSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(1, "Say why, like: asked in writing on November 30")
+    .max(200, "Use at most 200 characters"),
+});
 
 // The owner copies an existing member's expiry date from the logbook or wall list (R44). Any real
 // calendar day: a past one just means the member has already expired. The desk's date box sends

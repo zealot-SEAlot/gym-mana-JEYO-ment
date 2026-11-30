@@ -1,11 +1,22 @@
-// Registering members and reading them back (R8, R9, R53). Built in U4; U8 adds edits and erasure.
+// Registering members and reading them back (R8, R9, R53). Built in U4; U8's edits are in
+// member-edits.ts and photos.ts, and its erasure in erasure.ts.
 // A member is three rows: members (the code, no personal data), consents (the three answers),
 // and member_details (name, phone, email, photo). The online-backup answer decides which file
 // holds member_details: the gym database, or the local-only file Litestream never copies (KTD13).
-import { consents, expiryDate, ledgersOf, memberDetails, members, statusOn } from "@jeyos/domain";
+import {
+  consents,
+  expiryDate,
+  ledgersOf,
+  localAuditPersonalValues,
+  memberDetails,
+  members,
+  statusOn,
+} from "@jeyos/domain";
 import type { RegisterMember } from "@jeyos/shared";
+import { manilaDate } from "@jeyos/shared";
 import { and, asc, desc, eq } from "drizzle-orm";
 
+import { writeAudit } from "../audit/audit-log.ts";
 import type { SignedIn } from "../auth/sessions.ts";
 import type { GymDatabase, LocalOnlyDatabase } from "../db/client.ts";
 import { enteredNow } from "../db/record-columns.ts";
@@ -18,6 +29,63 @@ export interface Member {
   phone: string | null;
   email: string | null;
   hasPhoto: boolean;
+  // The newest consent answers (R8), so the member page shows what can be changed
+  onlineBackup: boolean;
+  reminders: boolean;
+}
+
+/** What findDetails found for a member who exists. */
+export type FoundDetails = NonNullable<ReturnType<typeof findDetails>>;
+
+/**
+ * Saves a change to a member's details with its member_edit audit row, in one transaction (KTD9).
+ * The changed personal values, like ("phone", old, new), go in audit_personal_values so an erasure
+ * can blank them (R62), in the same file as the details: the gym database for a member who agreed
+ * to the online backup, and the local-only file for one who declined it, so their values never
+ * reach the replicated gym file (KTD13). The audit_log row, with who and when and no values, is
+ * always in the gym database.
+ *
+ * change makes the edit in found.file. In the local-only file, the values and the change are one
+ * transaction of that file, run last inside the gym transaction, so a failure there saves nothing.
+ * ponytail: a gym commit that fails after the local-only commit (disk full, power cut mid-save)
+ * leaves the change saved and its values pointing at an audit row that was never saved
+ *
+ * Filed under the day of the edit: a member edit changes no report figure, so it never marks an
+ * earlier day's report as changed after closing (U11).
+ */
+export function saveMemberEdit(
+  gym: GymDatabase,
+  found: FoundDetails,
+  memberId: number,
+  by: Pick<SignedIn, "accountId" | "displayName">,
+  now: Date,
+  values: { field: string; before: string | null; after: string | null }[],
+  change: () => void,
+): void {
+  const personalValues = values.map((value) => ({ memberId, ...value }));
+  gym.transaction(() => {
+    const auditLogId = writeAudit(gym, {
+      tableName: "member_details",
+      rowId: memberId,
+      action: "member_edit",
+      account: { id: by.accountId, displayName: by.displayName },
+      recordManilaDate: manilaDate(now),
+      personalValues: found.onlineBackup ? personalValues : undefined,
+    });
+    if (found.onlineBackup) {
+      change();
+      return;
+    }
+    found.file.transaction(() => {
+      for (const value of personalValues) {
+        found.file
+          .insert(localAuditPersonalValues)
+          .values({ auditLogId, ...value })
+          .run();
+      }
+      change();
+    });
+  });
 }
 
 /**
@@ -76,7 +144,11 @@ export function registerMember(
  */
 export function findDetails(gym: GymDatabase, localOnly: LocalOnlyDatabase, id: number) {
   const member = gym
-    .select({ code: members.code, onlineBackup: consents.onlineBackup })
+    .select({
+      code: members.code,
+      onlineBackup: consents.onlineBackup,
+      reminders: consents.reminders,
+    })
     .from(members)
     .innerJoin(consents, eq(consents.memberId, members.id))
     .where(and(eq(members.id, id), eq(members.erased, false)))
@@ -94,7 +166,13 @@ export function findDetails(gym: GymDatabase, localOnly: LocalOnlyDatabase, id: 
   if (details === undefined) {
     return null;
   }
-  return { file, onlineBackup: member.onlineBackup, code: member.code!, details };
+  return {
+    file,
+    onlineBackup: member.onlineBackup,
+    reminders: member.reminders,
+    code: member.code!,
+    details,
+  };
 }
 
 /**
@@ -179,7 +257,7 @@ export function findMember(
   if (found === null) {
     return null;
   }
-  const { code, details } = found;
+  const { code, details, onlineBackup, reminders } = found;
   return {
     id,
     code,
@@ -187,5 +265,7 @@ export function findMember(
     phone: details.phone,
     email: details.email,
     hasPhoto: details.photoFileName !== null,
+    onlineBackup,
+    reminders,
   };
 }
