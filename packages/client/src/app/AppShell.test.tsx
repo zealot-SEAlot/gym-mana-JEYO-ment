@@ -206,4 +206,25 @@ describe("AppShell", () => {
 
     expect(await screen.findByRole("heading", { name: "Sign in" })).toBeDefined();
   });
+
+  it("shows the owner the demo banner on every screen while demo mode is on (R33)", async () => {
+    serve({
+      "GET /api/auth/session": json(200, OWNER),
+      "GET /api/insights/demo-mode": json(200, { demo: true }),
+    });
+    renderAt("/leave");
+
+    expect((await screen.findByRole("note")).textContent).toMatch(/^Demo mode/);
+    fireEvent.click(screen.getByRole("link", { name: "Prices" }));
+    expect(await screen.findByRole("heading", { name: "Prices" })).toBeDefined();
+    expect(screen.getByRole("note")).toBeDefined();
+  });
+
+  it("never asks about demo mode for staff, whose screens show no demo data", async () => {
+    serve({ "GET /api/auth/session": json(200, LEE) });
+    renderAt("/leave");
+
+    expect(await screen.findByRole("heading", { name: "Leave requests" })).toBeDefined();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });

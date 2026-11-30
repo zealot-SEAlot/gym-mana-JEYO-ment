@@ -9,6 +9,7 @@ import { api, setCsrfToken, setSignedOutHandler } from "../api.ts";
 import { LoginPage } from "../auth/LoginPage.tsx";
 import type { SignedIn } from "../auth/LoginPage.tsx";
 import { SignedInContext } from "../auth/signed-in.ts";
+import { DemoBanner } from "../owner/DemoBanner.tsx";
 import { GROUP_LABELS, SCREENS, screensFor } from "./screens.tsx";
 import type { Screen, ScreenGroup } from "./screens.tsx";
 
@@ -116,6 +117,8 @@ export function AppShell({ screens = SCREENS }: { screens?: readonly Screen[] })
             {signOutError}
           </p>
         )}
+        {/* Above every owner screen while insights show sample history (R33, U15) */}
+        {who.role === "owner" && <DemoBanner />}
       </header>
       {groups.length > 0 && (
         <nav className="shell-nav" aria-label="Screens">

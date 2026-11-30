@@ -509,3 +509,32 @@ button[aria-pressed="true"] {
     grid-template-columns: 1fr;
   }
 }
+
+/* The demo-mode banner (R33, U15): a full-width box in the header, words first, so it doesn't
+   depend on color */
+.demo-banner {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 3px solid var(--accent);
+  border-radius: 0.375rem;
+  font-weight: 700;
+}
+
+/* Each flagged member or shelf item on the insights screen (U15), one box each */
+.insight-list {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.insight-list > li {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+}
+
+.insight-list h4 {
+  margin: 0;
+}

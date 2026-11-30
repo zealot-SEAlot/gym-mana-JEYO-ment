@@ -21,6 +21,7 @@ import { SellDayPass } from "../desk/SellDayPass.tsx";
 import { ClosingTimeSetting } from "../owner/ClosingTimeSetting.tsx";
 import { CorrectionsPage } from "../owner/CorrectionsPage.tsx";
 import { DevicesPage } from "../owner/DevicesPage.tsx";
+import { InsightsPage } from "../owner/InsightsPage.tsx";
 import { MemberCodesPage } from "../owner/MemberCodesPage.tsx";
 import { PlansPage } from "../owner/PlansPage.tsx";
 import { ProductsPage } from "../owner/ProductsPage.tsx";
@@ -160,4 +161,7 @@ export const SCREENS: readonly Screen[] = [
     group: "owner",
     element: <SystemStatusPage />,
   },
+  // Members who may not renew and shelf items about to run out, with the numbers behind each
+  // (R29 to R33, KTD12)
+  { path: "/owner/insights", label: "Insights", group: "owner", element: <InsightsPage /> },
 ];
