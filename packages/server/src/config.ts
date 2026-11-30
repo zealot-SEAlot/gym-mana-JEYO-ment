@@ -11,6 +11,11 @@ export type Config = {
   setupSecretFile: string;
   /** Member photos, under server-made names, served only through guarded routes (KTD2, KTD6) */
   photosDir: string;
+  /** The gym database, and next to it the local-only file Litestream never copies (KTD13) */
+  gymDbFile: string;
+  localOnlyDbFile: string;
+  /** The dated copies taken before each update, deleted 14 days after it is confirmed (KTD17, U20) */
+  updateCopiesDir: string;
   /** The built client pages */
   clientDir: string;
 };
@@ -36,6 +41,9 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     keyFile: join(dataDir, "tls", "server.key"),
     setupSecretFile: join(dataDir, "setup-secret.txt"),
     photosDir: join(dataDir, "photos"),
+    gymDbFile: join(dataDir, "gym.db"),
+    localOnlyDbFile: join(dataDir, "local-only.db"),
+    updateCopiesDir: join(dataDir, "update-copies"),
     clientDir: resolve(import.meta.dirname, "../../client/dist"),
   };
 }

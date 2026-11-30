@@ -1,17 +1,26 @@
 // Starts the server on the gym PC: read config, open the database, build the app, serve it over HTTPS.
-import { join } from "node:path";
-
 import { createApp } from "./app.ts";
 import { readConfig } from "./config.ts";
 import { openGymDatabase, openLocalOnlyDatabase } from "./db/client.ts";
 import { createHttpsServer } from "./https.ts";
+import { removeExpiredCopies } from "./release/pre-update-copy.ts";
 
 const config = readConfig(process.env);
 // The gym database lives in the data folder, never in the repo
-const db = openGymDatabase(join(config.dataDir, "gym.db"));
+const db = openGymDatabase(config.gymDbFile);
 // Next to it, the file Litestream never copies (KTD13). U16 points Litestream at gym.db only
-const localOnlyDb = openLocalOnlyDatabase(join(config.dataDir, "local-only.db"));
+const localOnlyDb = openLocalOnlyDatabase(config.localOnlyDbFile);
 const server = createHttpsServer(createApp({ ...config, db, localOnlyDb }), config);
+
+// Pre-update copies hold member data, erased members' too, so each goes 14 days after its
+// release is confirmed (KTD17, R62). Checked at start and every hour, since the PC runs for weeks
+const removeOldCopies = () => {
+  for (const folder of removeExpiredCopies(config.updateCopiesDir, new Date())) {
+    console.log(`Deleted the pre-update copy ${folder}, 14 days after its release was confirmed`);
+  }
+};
+removeOldCopies();
+setInterval(removeOldCopies, 60 * 60 * 1000);
 
 server.listen(config.port, () => {
   console.log(`Jeyo's server listening on https://localhost:${config.port}/`);
