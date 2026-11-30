@@ -26,6 +26,7 @@ import { PlansPage } from "../owner/PlansPage.tsx";
 import { ProductsPage } from "../owner/ProductsPage.tsx";
 import { RestockPage } from "../owner/RestockPage.tsx";
 import { StaffPage } from "../owner/StaffPage.tsx";
+import { SystemStatusPage } from "../owner/SystemStatusPage.tsx";
 import { ClosingList } from "../print/ClosingList.tsx";
 
 export type ScreenGroup = "desk" | "owner";
@@ -151,5 +152,12 @@ export const SCREENS: readonly Screen[] = [
     label: "Corrections",
     group: "owner",
     element: <CorrectionsPage />,
+  },
+  // Checked after every install, update, and power cut (U20, Operational Notes)
+  {
+    path: "/owner/system-status",
+    label: "System status",
+    group: "owner",
+    element: <SystemStatusPage />,
   },
 ];
