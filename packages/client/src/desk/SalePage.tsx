@@ -2,10 +2,12 @@
 // shake's add-ons, pick how it was paid, and record it, so a sale takes a few taps and no typing.
 // The screen shows the total, but the server works it out again from the prices, so staff can't
 // charge a different amount (R4). After a sale, each shelf item's new count and warning show at once.
+// With afterOutage, it types in a sale from the power cut's paper log at the paper's time (U13).
 import {
   formatCentavos,
   lineTotalCentavos,
   PAYMENT_METHODS,
+  paperSaleSchema,
   saleSchema,
   STATUS_WORDS,
   stockWarning,
@@ -15,7 +17,13 @@ import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
 import { api, ApiError } from "../api.ts";
-import { errorMessage, fieldErrorsOf, TextField } from "../forms.tsx";
+import {
+  BACK_ENTRY_WORDS,
+  errorMessage,
+  fieldErrorsOf,
+  PaperTimeField,
+  TextField,
+} from "../forms.tsx";
 import type { FieldErrors } from "../forms.tsx";
 
 // GET /api/sales/catalog
@@ -74,8 +82,10 @@ export function stockText(stockCount: number, warning: Warning): string {
   return warning === "low_stock" ? `Low stock: ${stockCount} left` : `${stockCount} in stock`;
 }
 
-export function SalePage() {
+export function SalePage({ afterOutage = false }: { afterOutage?: boolean }) {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
+  // The paper log's time, kept for the next sale on the same page of the log
+  const [paperTime, setPaperTime] = useState("");
   const [lines, setLines] = useState<Line[]>([]);
   const [nextKey, setNextKey] = useState(1);
   const [method, setMethod] = useState<PaymentMethod>("cash");
@@ -132,7 +142,9 @@ export function SalePage() {
     event.preventDefault();
     setError(null);
     setSold(null);
-    const parsed = saleSchema.safeParse({
+    const parsed = (afterOutage ? paperSaleSchema : saleSchema).safeParse({
+      // Only the paper sale's schema reads this; the desk sale's drops it
+      occurredAt: paperTime,
       method,
       referenceNumber: method === "cash" ? null : referenceNumber,
       lines: lines.map((line) => ({
@@ -152,7 +164,13 @@ export function SalePage() {
     setFieldErrors({});
     setBusy(true);
     try {
-      setSold(await api<Sold>("/sales", { method: "POST", body: parsed.data, userStarted: true }));
+      setSold(
+        await api<Sold>(afterOutage ? "/outage/sales" : "/sales", {
+          method: "POST",
+          body: parsed.data,
+          userStarted: true,
+        }),
+      );
       setLines([]);
       setMethod("cash");
       setReferenceNumber("");
@@ -163,6 +181,7 @@ export function SalePage() {
       }
       setError(
         errorMessage(failure, {
+          ...(afterOutage ? BACK_ENTRY_WORDS : {}),
           member_required: "Pick the member for each coaching session.",
           member_not_found: "That member is no longer on file. Pick the member again.",
           product_unavailable: "An item on this sale is no longer sold. Remove it and try again.",
@@ -181,7 +200,7 @@ export function SalePage() {
 
   return (
     <>
-      <h1>Sell</h1>
+      {afterOutage ? <h2>A sale</h2> : <h1>Sell</h1>}
       <div role="status">
         {sold !== null && (
           <>
@@ -288,8 +307,15 @@ export function SalePage() {
                 errors={fieldErrors.referenceNumber}
               />
             )}
+            {afterOutage && (
+              <PaperTimeField
+                value={paperTime}
+                onChange={setPaperTime}
+                errors={fieldErrors.occurredAt}
+              />
+            )}
             <button type="submit" disabled={busy || lines.length === 0}>
-              {busy ? "Recording…" : "Record sale"}
+              {busy ? "Recording…" : afterOutage ? "Save paper sale" : "Record sale"}
             </button>
           </form>
         </section>

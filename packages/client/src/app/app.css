@@ -445,6 +445,33 @@ button[aria-pressed="true"] {
   }
 }
 
+/* The power-cut member list (U13): a plain table that prints on its own, page after page */
+.closing-list table {
+  border-collapse: collapse;
+}
+
+.closing-list th,
+.closing-list td {
+  padding: 0.25rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+@media print {
+  .closing-list,
+  .closing-list * {
+    visibility: visible;
+  }
+
+  .closing-list {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    color: #000000;
+  }
+}
+
 @media (max-width: 639px) {
   .shell {
     grid-template-columns: 1fr;

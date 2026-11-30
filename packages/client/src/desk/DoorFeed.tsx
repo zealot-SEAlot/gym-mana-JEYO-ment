@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 
 import { api, ApiError, feedSignedOut } from "../api.ts";
 import { errorMessage } from "../forms.tsx";
+import { ClosingPrompt } from "../print/ClosingList.tsx";
 
 // What each refusal means for staff at the desk
 export const REASON_WORDS: Record<RejectionReason, string> = {
@@ -117,6 +118,8 @@ export function DoorFeed() {
   return (
     <>
       <h1>Door feed</h1>
+      {/* The desk keeps this screen open, so it asks for the power-cut list here (R45, U13) */}
+      <ClosingPrompt />
       {error !== null && <p role="alert">{error}</p>}
       {missedAfter !== null && (
         <p role="status">

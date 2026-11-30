@@ -111,3 +111,38 @@ export function TextField({
     </div>
   );
 }
+
+/**
+ * The paper log's date and time on the screens that type in a power cut's paper records (R46,
+ * U13). The box gives a Manila wall-clock time like "2026-09-30T17:00"; the server reads it as
+ * Manila time whatever time zone this device is set to.
+ */
+export function PaperTimeField({
+  value,
+  onChange,
+  errors,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  errors?: string[] | undefined;
+}) {
+  return (
+    <TextField
+      label="Time on the paper log"
+      type="datetime-local"
+      value={value}
+      onChange={(event) => {
+        onChange(event.target.value);
+      }}
+      errors={errors}
+    />
+  );
+}
+
+// What every paper log screen says when the R48 window refuses a record. The server lists every
+// refused paper record in the owner's daily report, so staff keep the paper page and move on
+export const BACK_ENTRY_WORDS: Partial<Record<string, string>> = {
+  entry_needs_owner:
+    "This is more than 24 hours old, so only the owner can enter it. Keep the paper page for the owner; the daily report lists this try.",
+  entry_in_future: "That time hasn't happened yet. Check the date and time on the paper log.",
+};

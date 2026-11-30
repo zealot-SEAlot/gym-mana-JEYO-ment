@@ -2,13 +2,23 @@
 // GCash, or Maya and type the e-wallet reference number from the receipt. The price is the owner's
 // setting, shown here and charged by the server, never typed (R4). Once sold, the screen shows the
 // slip to print or for the walk-in to photograph, good for one door entry that day (R20).
-import { formatCentavos, PAYMENT_METHODS, paymentSchema } from "@jeyos/shared";
+// With afterOutage, it types in a pass sold during a power cut from the paper log, at the paper's
+// time, and prints no slip: the walk-in already went in while the system was down (U13).
+import { formatCentavos, PAYMENT_METHODS, paperDayPassSchema, paymentSchema } from "@jeyos/shared";
 import type { PaymentMethod } from "@jeyos/shared";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
 import { api, ApiError } from "../api.ts";
-import { errorMessage, fieldErrorsOf, METHOD_WORDS, TextField } from "../forms.tsx";
+import {
+  BACK_ENTRY_WORDS,
+  errorMessage,
+  fieldErrorsOf,
+  longDate,
+  METHOD_WORDS,
+  PaperTimeField,
+  TextField,
+} from "../forms.tsx";
 import type { FieldErrors } from "../forms.tsx";
 import { DayPassSlip } from "../print/DayPassSlip.tsx";
 
@@ -19,14 +29,29 @@ interface Sold {
   amountCentavos: number;
 }
 
-export function SellDayPass() {
+export function SellDayPass({ afterOutage = false }: { afterOutage?: boolean }) {
   const [sold, setSold] = useState<Sold | null>(null);
 
   return (
     <>
-      <h1>Sell a day pass</h1>
+      {afterOutage ? <h2>A walk-in's day pass</h2> : <h1>Sell a day pass</h1>}
       {sold === null ? (
-        <SellForm onSold={setSold} />
+        <SellForm onSold={setSold} afterOutage={afterOutage} />
+      ) : afterOutage ? (
+        <>
+          <p role="status">
+            Paper day pass for {longDate(sold.validOn)} saved, {formatCentavos(sold.amountCentavos)}
+            .
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setSold(null);
+            }}
+          >
+            Enter another day pass
+          </button>
+        </>
       ) : (
         <>
           <p role="status">Day pass sold for {formatCentavos(sold.amountCentavos)}.</p>
@@ -49,7 +74,8 @@ export function SellDayPass() {
   );
 }
 
-function SellForm({ onSold }: { onSold: (sold: Sold) => void }) {
+function SellForm({ onSold, afterOutage }: { onSold: (sold: Sold) => void; afterOutage: boolean }) {
+  const [paperTime, setPaperTime] = useState("");
   const [priceCentavos, setPriceCentavos] = useState<number | null>(null);
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [referenceNumber, setReferenceNumber] = useState("");
@@ -80,10 +106,10 @@ function SellForm({ onSold }: { onSold: (sold: Sold) => void }) {
     event.preventDefault();
     setFormError(null);
     // Cash has no reference, so the box's text isn't sent for it
-    const parsed = paymentSchema.safeParse({
-      method,
-      referenceNumber: method === "cash" ? null : referenceNumber,
-    });
+    const payment = { method, referenceNumber: method === "cash" ? null : referenceNumber };
+    const parsed = afterOutage
+      ? paperDayPassSchema.safeParse({ ...payment, occurredAt: paperTime })
+      : paymentSchema.safeParse(payment);
     if (!parsed.success) {
       setFieldErrors(fieldErrorsOf(parsed.error.issues));
       return;
@@ -92,7 +118,11 @@ function SellForm({ onSold }: { onSold: (sold: Sold) => void }) {
     setBusy(true);
     try {
       onSold(
-        await api<Sold>("/day-passes", { method: "POST", body: parsed.data, userStarted: true }),
+        await api<Sold>(afterOutage ? "/outage/day-passes" : "/day-passes", {
+          method: "POST",
+          body: parsed.data,
+          userStarted: true,
+        }),
       );
     } catch (error) {
       if (error instanceof ApiError && error.code === "reference_on_file") {
@@ -104,7 +134,7 @@ function SellForm({ onSold }: { onSold: (sold: Sold) => void }) {
       } else if (error instanceof ApiError && error.code === "invalid_request") {
         setFieldErrors((error.details as { fields: FieldErrors }).fields);
       } else {
-        setFormError(errorMessage(error));
+        setFormError(errorMessage(error, afterOutage ? BACK_ENTRY_WORDS : {}));
       }
     } finally {
       setBusy(false);
@@ -118,6 +148,9 @@ function SellForm({ onSold }: { onSold: (sold: Sold) => void }) {
       }}
     >
       {formError !== null && <p role="alert">{formError}</p>}
+      {afterOutage && (
+        <PaperTimeField value={paperTime} onChange={setPaperTime} errors={fieldErrors.occurredAt} />
+      )}
       <p>
         {priceCentavos === null
           ? "Loading the price…"
@@ -152,7 +185,7 @@ function SellForm({ onSold }: { onSold: (sold: Sold) => void }) {
         />
       )}
       <button type="submit" disabled={busy || priceCentavos === null}>
-        {busy ? "Selling…" : "Sell day pass"}
+        {busy ? "Selling…" : afterOutage ? "Save paper day pass" : "Sell day pass"}
       </button>
     </form>
   );
