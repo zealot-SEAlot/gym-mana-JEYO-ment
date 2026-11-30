@@ -19,6 +19,7 @@ import { membersRouter } from "./members/members.routes.ts";
 import { renewalsRouter } from "./membership/renewals.routes.ts";
 import { paymentsRouter } from "./payments/payments.routes.ts";
 import { plansRouter } from "./plans/plans.routes.ts";
+import { reportsRouter } from "./reports/reports.routes.ts";
 import { salesRouter } from "./sales/sales.routes.ts";
 import { dayPassesRouter } from "./walkins/daypass.routes.ts";
 
@@ -70,6 +71,7 @@ export function createApp({
   api.use("/plans", plansRouter(db));
   api.use("/renewals", renewalsRouter(db));
   api.use("/sales", salesRouter(db));
+  api.use("/reports", reportsRouter(db, localOnlyDb));
   api.use(() => {
     throw new HttpError(404, "not_found");
   });
