@@ -17,6 +17,12 @@ export {
   type ScanResult,
   scanSchema,
 } from "./checkins.ts";
+export {
+  type CorrectPayment,
+  correctPaymentSchema,
+  type VoidForm,
+  voidSchema,
+} from "./corrections.ts";
 export { pairDeviceSchema } from "./devices.ts";
 export {
   carryOverExpirySchema,
