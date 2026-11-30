@@ -117,6 +117,8 @@ const EXPECTED: Record<string, Access[]> = {
   "POST /api/corrections/restocks/:id/void": ["owner"],
   "POST /api/corrections/carried-over-expiries/:id/void": ["owner"],
   "PATCH /api/corrections/payments/:id": ["owner"],
+  // Where the data lives, the certificate, and the member totals are the owner's alone (U20)
+  "GET /api/system-status": ["owner"],
   "GET /{*path}": ["anyone"],
 };
 
@@ -141,6 +143,9 @@ const app = createApp({
   db,
   localOnlyDb,
   photosDir: join(folder, "photos"),
+  dataDir: folder,
+  certFile: join(folder, "server.crt"),
+  updateCopiesDir: join(folder, "update-copies"),
 });
 const routes = listRoutes(app);
 

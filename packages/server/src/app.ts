@@ -21,6 +21,7 @@ import { renewalsRouter } from "./membership/renewals.routes.ts";
 import { outageRouter } from "./outage/outage.routes.ts";
 import { paymentsRouter } from "./payments/payments.routes.ts";
 import { plansRouter } from "./plans/plans.routes.ts";
+import { systemStatusRouter } from "./release/system-status.ts";
 import { reportsRouter } from "./reports/reports.routes.ts";
 import { salesRouter } from "./sales/sales.routes.ts";
 import { dayPassesRouter } from "./walkins/daypass.routes.ts";
@@ -36,12 +37,19 @@ export function createApp({
   db,
   localOnlyDb,
   photosDir,
+  dataDir,
+  certFile,
+  updateCopiesDir,
 }: {
   clientDir: string;
   setupSecretFile: string;
   db: GymDatabase;
   localOnlyDb: LocalOnlyDatabase;
   photosDir: string;
+  // For the System Status screen: the data folder, the certificate, and the update copies (U20)
+  dataDir: string;
+  certFile: string;
+  updateCopiesDir: string;
 }): Express {
   const app = express();
   const indexFile = join(resolve(clientDir), "index.html");
@@ -76,6 +84,10 @@ export function createApp({
   api.use("/reports", reportsRouter(db, localOnlyDb));
   api.use("/outage", outageRouter(db, localOnlyDb));
   api.use("/corrections", correctionsRouter(db, localOnlyDb));
+  api.use(
+    "/system-status",
+    systemStatusRouter(db, localOnlyDb, { dataDir, certFile, updateCopiesDir }),
+  );
   api.use(() => {
     throw new HttpError(404, "not_found");
   });

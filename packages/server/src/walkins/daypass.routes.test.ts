@@ -39,6 +39,9 @@ describe("day-pass routes", () => {
       db: gym,
       localOnlyDb: opened.localOnlyDb,
       photosDir: join(folder, "photos"),
+      dataDir: "no-data",
+      certFile: "no-cert",
+      updateCopiesDir: "no-copies",
     }).listen(0);
     await new Promise((done) => server.once("listening", done));
     baseUrl = `http://localhost:${(server.address() as AddressInfo).port}`;
