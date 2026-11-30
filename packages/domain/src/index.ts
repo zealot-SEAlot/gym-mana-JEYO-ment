@@ -22,6 +22,7 @@ export { statusOn } from "./membership/status.ts";
 export { type DailyReport, dailyReport } from "./reports/daily-report.ts";
 export { membershipSection } from "./reports/membership-section.ts";
 export { paymentsOn } from "./reports/payments-section.ts";
+export { outageSection } from "./reports/outage-section.ts";
 export {
   coachingSessionsOf,
   type ProductSales,
