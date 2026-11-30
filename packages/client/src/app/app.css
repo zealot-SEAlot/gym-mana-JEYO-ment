@@ -408,6 +408,22 @@ button[aria-pressed="true"] {
   text-align: right;
 }
 
+/* The owner's corrections screen (U12): each type of record in its own box, like the report */
+.corrections details {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+}
+
+.corrections summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.corrections li form {
+  margin: 0.5rem 0 0.75rem;
+}
+
 .no-print {
   display: flex;
   flex-wrap: wrap;

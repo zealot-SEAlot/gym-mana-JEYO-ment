@@ -8,8 +8,10 @@ import { formatCentavos, manilaDate } from "@jeyos/shared";
 import type { PaymentMethod, RejectionReason } from "@jeyos/shared";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { Link } from "react-router";
 
 import { api } from "../api.ts";
+import { useSignedIn } from "../auth/signed-in.ts";
 import { errorMessage, gymTime, longDate, METHOD_WORDS, TextField } from "../forms.tsx";
 import { REASON_WORDS } from "./DoorFeed.tsx";
 import { stockText } from "./SalePage.tsx";
@@ -156,6 +158,7 @@ export function DailyReportPage() {
     error: string | null;
   } | null>(null);
   const reportRef = useRef<HTMLElement>(null);
+  const signedIn = useSignedIn();
   const current = loaded?.day === day ? loaded : null;
   const report = current?.report ?? null;
   const error = current?.error ?? null;
@@ -209,6 +212,12 @@ export function DailyReportPage() {
           Print report
         </button>
       </div>
+      {signedIn?.role === "owner" && day !== "" && (
+        // The owner fixes a mistake on this day's records from here (U12)
+        <p className="no-print">
+          <Link to={`/owner/corrections?date=${day}`}>Correct or void a record from this day</Link>
+        </p>
+      )}
       {error !== null && <p role="alert">{error}</p>}
       {report === null && error === null && <p>Loading…</p>}
       {report !== null && <Report report={report} />}

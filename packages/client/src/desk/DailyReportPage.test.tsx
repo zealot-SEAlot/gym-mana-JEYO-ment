@@ -1,6 +1,8 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { SignedInContext } from "../auth/signed-in.ts";
 import { fetchMock, json, serve } from "../test-server.ts";
 import { DailyReportPage } from "./DailyReportPage.tsx";
 import type { DailyReport } from "./DailyReportPage.tsx";
@@ -241,6 +243,30 @@ describe("DailyReportPage", () => {
 
     expect(takings.open).toBe(true);
     expect(print).toHaveBeenCalledOnce();
+  });
+
+  it("links the owner, and not staff, to the corrections for that day (U12)", async () => {
+    serve({ "GET /api/reports/daily?date=2026-09-15": json(200, EMPTY) });
+    const as = (role: "owner" | "staff") =>
+      render(
+        <MemoryRouter>
+          <SignedInContext value={{ displayName: "Someone", role }}>
+            <DailyReportPage />
+          </SignedInContext>
+        </MemoryRouter>,
+      );
+
+    as("staff");
+    await screen.findByText("No sales.");
+    expect(screen.queryByRole("link")).toBeNull();
+    cleanup();
+
+    as("owner");
+    expect(
+      (
+        await screen.findByRole("link", { name: "Correct or void a record from this day" })
+      ).getAttribute("href"),
+    ).toBe("/owner/corrections?date=2026-09-15");
   });
 
   it("says when the gym PC can't be reached", async () => {
