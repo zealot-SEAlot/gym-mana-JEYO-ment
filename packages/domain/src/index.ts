@@ -19,7 +19,9 @@ export {
 } from "./membership/expiry.ts";
 export { type GymReader, ledgersOf } from "./membership/ledgers.ts";
 export { statusOn } from "./membership/status.ts";
+export { type DailyReport, dailyReport } from "./reports/daily-report.ts";
 export { membershipSection } from "./reports/membership-section.ts";
+export { paymentsOn } from "./reports/payments-section.ts";
 export {
   coachingSessionsOf,
   type ProductSales,

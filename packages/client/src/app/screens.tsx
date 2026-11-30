@@ -8,6 +8,7 @@ import type { AccountRole } from "@jeyos/shared";
 import type { ReactNode } from "react";
 
 import { CheckInByName } from "../desk/CheckInByName.tsx";
+import { DailyReportPage } from "../desk/DailyReportPage.tsx";
 import { DoorFeed } from "../desk/DoorFeed.tsx";
 import { ExpiringSoon } from "../desk/ExpiringSoon.tsx";
 import { MemberList } from "../desk/MemberList.tsx";
@@ -112,5 +113,12 @@ export const SCREENS: readonly Screen[] = [
     label: "Member codes",
     group: "owner",
     element: <MemberCodesPage />,
+  },
+  // The owner closes the day with it (F5), and staff track walk-in payments with it (R21)
+  {
+    path: "/desk/daily-report",
+    label: "Daily report",
+    group: "desk",
+    element: <DailyReportPage />,
   },
 ];

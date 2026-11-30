@@ -92,6 +92,8 @@ const EXPECTED: Record<string, Access[]> = {
   "GET /api/sales/restocks": ["owner"],
   "POST /api/sales/restocks": ["owner"],
   "POST /api/sales/stock-corrections": ["owner"],
+  // Staff track walk-in payments with the daily report (R21); the door tablet never sees money
+  "GET /api/reports/daily": ["owner", "staff"],
   "GET /{*path}": ["anyone"],
 };
 

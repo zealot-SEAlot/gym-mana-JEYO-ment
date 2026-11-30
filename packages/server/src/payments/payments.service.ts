@@ -6,7 +6,7 @@ import { payments } from "@jeyos/domain";
 import type { PAYMENT_KINDS } from "@jeyos/domain";
 import type { Payment } from "@jeyos/shared";
 import Database from "better-sqlite3";
-import { and, asc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { writeAudit } from "../audit/audit-log.ts";
 import type { SignedIn } from "../auth/sessions.ts";
@@ -119,25 +119,4 @@ export function voidPayment(
     after: { voided: true },
   });
   return "voided";
-}
-
-/** Every payment on one Manila day, voided ones included, in the order they happened. */
-export function paymentsOn(gym: GymDatabase, manilaDate: string) {
-  return gym
-    .select({
-      id: payments.id,
-      kind: payments.kind,
-      amountCentavos: payments.amountCentavos,
-      method: payments.method,
-      referenceNumber: payments.referenceNumber,
-      occurredAt: payments.occurredAt,
-      entryMode: payments.entryMode,
-      voided: payments.voided,
-      // The name copied when it was entered, so a renamed account shows as it was (R50)
-      enteredByName: payments.enteredByName,
-    })
-    .from(payments)
-    .where(eq(payments.manilaDate, manilaDate))
-    .orderBy(asc(payments.occurredAt), asc(payments.id))
-    .all();
 }

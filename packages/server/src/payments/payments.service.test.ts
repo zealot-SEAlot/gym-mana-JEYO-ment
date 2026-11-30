@@ -1,3 +1,4 @@
+import { paymentsOn } from "@jeyos/domain";
 import { paymentSchema, pesosToCentavos } from "@jeyos/shared";
 import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -6,7 +7,7 @@ import type { GymDatabase } from "../db/client.ts";
 import { openTestDatabase } from "../db/test-database.ts";
 import { normalEntry } from "./entry-context.ts";
 import type { EntryContext } from "./entry-context.ts";
-import { paymentsOn, recordPayment, voidPayment } from "./payments.service.ts";
+import { recordPayment, voidPayment } from "./payments.service.ts";
 import type { NewPayment } from "./payments.service.ts";
 
 // 10:00 AM on November 24 in Manila

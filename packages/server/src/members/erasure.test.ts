@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { membershipSection } from "@jeyos/domain";
+import { membershipSection, paymentsOn } from "@jeyos/domain";
 import { CONSENT_TEXT, editMemberSchema, registerMemberSchema } from "@jeyos/shared";
 import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -14,7 +14,6 @@ import type { GymDatabase, LocalOnlyDatabase } from "../db/client.ts";
 import { openTestDatabase } from "../db/test-database.ts";
 import { renewMember } from "../membership/ledger.ts";
 import { normalEntry } from "../payments/entry-context.ts";
-import { paymentsOn } from "../payments/payments.service.ts";
 import { addPlan } from "../plans/plans.service.ts";
 import type { Plan } from "../plans/plans.service.ts";
 import { eraseMember } from "./erasure.ts";

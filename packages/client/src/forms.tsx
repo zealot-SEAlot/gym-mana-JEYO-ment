@@ -47,6 +47,13 @@ export function longDate(day: string): string {
   });
 }
 
+const gymClock = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", timeStyle: "short" });
+
+/** A stored UTC time as the gym's clock shows it, like "6:05 PM" (KTD7). */
+export function gymTime(utc: string): string {
+  return gymClock.format(new Date(utc));
+}
+
 /** Whole centavos as pesos to type into a price box, like 80050 as "800.50": no ₱ sign, no commas. */
 export function pesosText(centavos: number): string {
   return `${String(Math.trunc(centavos / 100))}.${String(centavos % 100).padStart(2, "0")}`;
