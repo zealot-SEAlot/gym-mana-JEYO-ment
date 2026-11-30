@@ -94,6 +94,18 @@ const EXPECTED: Record<string, Access[]> = {
   "POST /api/sales/stock-corrections": ["owner"],
   // Staff track walk-in payments with the daily report (R21); the door tablet never sees money
   "GET /api/reports/daily": ["owner", "staff"],
+  // The desk prints the member list for a power cut and reads when to (R45); the closing time
+  // itself is the owner's (R4, KTD18)
+  "GET /api/outage/closing-list": ["owner", "staff"],
+  "GET /api/outage/closing-time": ["owner", "staff"],
+  "PATCH /api/outage/closing-time": ["owner"],
+  // Both type in the paper log (R46). How far back each may go is the entry context's rule, not
+  // the guard's: staff 24 hours, the owner any time (R48, AE13)
+  "POST /api/outage/check-ins": ["owner", "staff"],
+  "POST /api/outage/renewals/preview": ["owner", "staff"],
+  "POST /api/outage/renewals": ["owner", "staff"],
+  "POST /api/outage/day-passes": ["owner", "staff"],
+  "POST /api/outage/sales": ["owner", "staff"],
   "GET /{*path}": ["anyone"],
 };
 
