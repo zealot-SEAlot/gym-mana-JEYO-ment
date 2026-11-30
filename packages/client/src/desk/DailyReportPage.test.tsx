@@ -185,7 +185,7 @@ describe("DailyReportPage", () => {
             action: "back_entry_refused",
             accountName: "Lee",
             actedAt: utc("09:00"),
-            reason: "already_checked_in_today",
+            reason: "already_used_today",
           },
         ],
         possibleDoublePayments: [
@@ -202,7 +202,7 @@ describe("DailyReportPage", () => {
     });
     render(<DailyReportPage />);
 
-    expect(await screen.findByText(/refused: already_checked_in_today/)).toBeDefined();
+    expect(await screen.findByText(/Already used today\./)).toBeDefined();
     expect(
       screen.getByText(
         "Ana Reyes: paper renewal at 5:00 PM, already renewed for September 16, 2026",

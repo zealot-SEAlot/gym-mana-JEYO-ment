@@ -119,6 +119,15 @@ const KIND_WORDS = { membership: "Renewal", day_pass: "Day pass", sale: "Sale" }
 
 const recordWord = (name: string) => RECORD_WORDS[name] ?? name;
 const memberName = (name: string | null) => name ?? "Erased member";
+// Why a paper record was refused, in plain words: the door's reasons plus the paper log's own
+// (U13). A code with no words here is shown as it is, so nothing is hidden
+const REFUSAL_WORDS: Partial<Record<string, string>> = {
+  ...REASON_WORDS,
+  entry_needs_owner: "Older than 24 hours, so only the owner can enter it.",
+  entry_in_future: "The paper time is later than now.",
+  reference_on_file: "That reference number is already on file.",
+  plan_retired: "That plan is no longer offered.",
+};
 const outage = (mode: EntryMode) => (mode === "after_outage" ? " (entered after an outage)" : "");
 const paidHow = (row: PaidRow) =>
   `${METHOD_WORDS[row.method]}${row.referenceNumber === null ? "" : ` ref ${row.referenceNumber}`}`;
@@ -351,7 +360,8 @@ function Report({ report }: { report: DailyReport }) {
                   <li key={refused.id}>
                     {recordWord(refused.tableName)} by {refused.accountName} at{" "}
                     {gymTime(refused.actedAt)}
-                    {refused.reason !== null && `, refused: ${refused.reason}`}
+                    {refused.reason !== null &&
+                      `. ${REFUSAL_WORDS[refused.reason] ?? refused.reason}`}
                   </li>
                 ))}
               </ul>
