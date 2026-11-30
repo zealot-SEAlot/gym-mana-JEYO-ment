@@ -6,8 +6,9 @@ import type { GymDatabase, LocalOnlyDatabase } from "../db/client.ts";
 import { openTestDatabase } from "../db/test-database.ts";
 import { carryOverExpiry } from "../membership/ledger.ts";
 import { registerMember } from "../members/members.service.ts";
+import { closingTime } from "../reports/reports.service.ts";
 import { readSetting } from "../settings/settings.ts";
-import { closingList, closingTime } from "./closing-list.service.ts";
+import { closingList } from "./closing-list.service.ts";
 
 const OWNER = { accountId: 1, displayName: "Jeyo" };
 const REGISTERED = new Date("2026-09-01T01:00:00Z");

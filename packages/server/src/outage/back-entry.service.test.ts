@@ -1,7 +1,7 @@
 // Typing in the paper log against a real test database (U13). The R48 window itself is tested in
 // entry-context.test.ts and each owning service's dating in its own tests; these prove the paper
 // records reach those services with an after-outage context, and that every refusal is listed.
-import { outageSection } from "@jeyos/domain";
+import { possibleDoublePayments } from "@jeyos/domain";
 import { CONSENT_TEXT, registerMemberSchema } from "@jeyos/shared";
 import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -69,7 +69,25 @@ describe("back-entry service", () => {
   });
 
   const rows = (query: string) => sqlite.prepare(query).all();
-  const refusedOn = (day: string) => outageSection(gym, day).refused;
+  // The refused paper records U11's daily report lists for a day: its back_entry_refused rows
+  const refusedOn = (day: string) =>
+    (
+      sqlite
+        .prepare(
+          "SELECT table_name, account_name, reason, after_json FROM audit_log WHERE action = 'back_entry_refused' AND record_manila_date = ? AND row_id IS NULL ORDER BY id",
+        )
+        .all(day) as {
+        table_name: string;
+        account_name: string;
+        reason: string;
+        after_json: string;
+      }[]
+    ).map((row) => ({
+      tableName: row.table_name,
+      triedByName: row.account_name,
+      reason: row.reason,
+      paper: JSON.parse(row.after_json) as unknown,
+    }));
 
   it("AE10: a 7:00 AM paper check-in entered at 9:00 AM counts at 7:00 AM that day, and the later door scan is refused", async () => {
     backEnterCheckIn(gym, LEE, manila("2026-09-15T09:00"), {
@@ -115,7 +133,6 @@ describe("back-entry service", () => {
       {
         tableName: "check_ins",
         triedByName: "Lee",
-        triedAt: expect.any(String) as string,
         reason: "already_used_today",
         paper: { memberId: anaId, occurredAt: manila("2026-09-15T07:00").toISOString() },
       },
@@ -137,7 +154,7 @@ describe("back-entry service", () => {
     expect(rows("SELECT manila_date, entry_mode FROM payments")).toEqual([
       { manila_date: "2026-09-30", entry_mode: "after_outage" },
     ]);
-    expect(outageSection(gym, "2026-09-30").possibleDoublePayments).toEqual([]);
+    expect(possibleDoublePayments(gym, "2026-09-30")).toEqual([]);
   });
 
   it("shows the expiry before and after, and flags a possible double payment, when the member paid again before the paper renewal was typed in", () => {
@@ -157,7 +174,7 @@ describe("back-entry service", () => {
     });
     const { renewalId } = backEnterRenewal(gym, LEE, manila("2026-10-01T09:00"), paper);
 
-    expect(outageSection(gym, "2026-09-30").possibleDoublePayments).toEqual([
+    expect(possibleDoublePayments(gym, "2026-09-30")).toEqual([
       {
         renewalId,
         memberId: anaId,
@@ -168,7 +185,7 @@ describe("back-entry service", () => {
     ]);
     // The owner voids the second payment, and the flag goes on its own (R61)
     voidRenewal(gym, deskRenewal, OWNER, "Paid twice");
-    expect(outageSection(gym, "2026-09-30").possibleDoublePayments).toEqual([]);
+    expect(possibleDoublePayments(gym, "2026-09-30")).toEqual([]);
   });
 
   it("AE13: refuses and lists a staff paper sale from 30 hours ago, and takes the owner's", () => {

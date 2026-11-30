@@ -1,18 +1,8 @@
-// The printed member list for a power cut (R45, U13 plan step 1). At the owner's closing time the
-// desk is asked to print it, and staff check members in by name from it while the power is out.
-import { closingTimeSchema } from "@jeyos/shared";
-
+// The printed member list for a power cut (R45, U13 plan step 1). At the owner's closing time
+// (U11's closingTime setting in reports.service.ts) the desk is asked to print it, and staff check
+// members in by name from it while the power is out.
 import type { GymDatabase, LocalOnlyDatabase } from "../db/client.ts";
 import { listMembers } from "../members/members.service.ts";
-import { registerSetting } from "../settings/settings.ts";
-
-// The owner's closing time (KTD18) as HH:mm on a Manila clock. U11's report reads the same
-// setting for its changed-after-closing marker
-export const closingTime = registerSetting(
-  "outage.closingTime",
-  closingTimeSchema.shape.closingTime,
-  "21:00",
-);
 
 /**
  * The members who may go in on a Manila day, with their expiry, by name: active and expiring

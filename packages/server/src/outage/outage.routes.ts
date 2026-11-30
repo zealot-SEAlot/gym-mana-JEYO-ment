@@ -19,6 +19,7 @@ import { allow } from "../auth/guard.ts";
 import { signedInAs } from "../auth/sign-in.ts";
 import type { GymDatabase, LocalOnlyDatabase } from "../db/client.ts";
 import { validateBody } from "../http/validate.ts";
+import { closingTime } from "../reports/reports.service.ts";
 import { readSetting, writeSetting } from "../settings/settings.ts";
 import {
   backEnterCheckIn,
@@ -27,7 +28,7 @@ import {
   backEnterSale,
   renewalPreview,
 } from "./back-entry.service.ts";
-import { closingList, closingTime } from "./closing-list.service.ts";
+import { closingList } from "./closing-list.service.ts";
 
 /**
  * GET /closing-list, GET and PATCH /closing-time, and the paper log: POST /check-ins,
