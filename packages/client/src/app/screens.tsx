@@ -11,11 +11,13 @@ import { CheckInByName } from "../desk/CheckInByName.tsx";
 import { DoorFeed } from "../desk/DoorFeed.tsx";
 import { ExpiringSoon } from "../desk/ExpiringSoon.tsx";
 import { MemberList } from "../desk/MemberList.tsx";
+import { MemberProfile } from "../desk/MemberProfile.tsx";
 import { RegisterMemberPage } from "../desk/RegisterMemberPage.tsx";
 import { RenewPage } from "../desk/RenewPage.tsx";
 import { SalePage } from "../desk/SalePage.tsx";
 import { SellDayPass } from "../desk/SellDayPass.tsx";
 import { DevicesPage } from "../owner/DevicesPage.tsx";
+import { MemberCodesPage } from "../owner/MemberCodesPage.tsx";
 import { PlansPage } from "../owner/PlansPage.tsx";
 import { ProductsPage } from "../owner/ProductsPage.tsx";
 import { RestockPage } from "../owner/RestockPage.tsx";
@@ -30,6 +32,9 @@ export interface Screen {
   label: string;
   group: ScreenGroup;
   element: ReactNode;
+  // false for a screen opened from another one, like a member's page from the member list, whose
+  // address names the member (/desk/members/42) and so has no menu entry of its own
+  inMenu?: false;
 }
 
 // In menu order
@@ -68,6 +73,14 @@ export const SCREENS: readonly Screen[] = [
   },
   // Every member with a status color and word (R10), and the expiring-soon list (R12)
   { path: "/desk/members", label: "Members", group: "desk", element: <MemberList /> },
+  // One member's page, opened from the member list: edits, photo, backup answer, code (R59, U8)
+  {
+    path: "/desk/members/:id",
+    label: "Member",
+    group: "desk",
+    element: <MemberProfile />,
+    inMenu: false,
+  },
   {
     path: "/desk/expiring-soon",
     label: "Expiring soon",
@@ -93,4 +106,11 @@ export const SCREENS: readonly Screen[] = [
   // Prices, restocks, and stock corrections are the owner's alone (R4, R26, R63)
   { path: "/owner/products", label: "Products", group: "owner", element: <ProductsPage /> },
   { path: "/owner/stock", label: "Stock", group: "owner", element: <RestockPage /> },
+  // Every member's code at once, if the online copy is ever exposed (R9)
+  {
+    path: "/owner/member-codes",
+    label: "Member codes",
+    group: "owner",
+    element: <MemberCodesPage />,
+  },
 ];

@@ -55,7 +55,10 @@ export function MemberRows({ members }: { members: readonly ListedMember[] }) {
     <ul className="member-list">
       {members.map((member) => (
         <li key={member.id}>
-          <strong>{member.name}</strong> <StatusWord status={member.status} />{" "}
+          <strong>
+            <Link to={`/desk/members/${String(member.id)}`}>{member.name}</Link>
+          </strong>{" "}
+          <StatusWord status={member.status} />{" "}
           <span>
             {member.expiresOn === null
               ? "Never active"

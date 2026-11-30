@@ -21,7 +21,8 @@ const LOCAL_ONLY_MIGRATIONS = fileURLToPath(new URL("./migrations/local-only", i
 // Every table the domain package defines for the gym database, read from its exports. The
 // local-only file's audit table shares a name with the gym's, and lives only in that file (U8)
 const tables = Object.values(schema)
-  .filter((value) => is(value, SQLiteTable) && value !== schema.localAuditPersonalValues)
+  .filter((value) => value !== schema.localAuditPersonalValues)
+  .filter((value) => is(value, SQLiteTable))
   .map((table) => getTableConfig(table));
 
 describe("migrations", () => {

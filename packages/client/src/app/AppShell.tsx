@@ -8,6 +8,7 @@ import { Link, NavLink, Route, Routes, useNavigate } from "react-router";
 import { api, setCsrfToken, setSignedOutHandler } from "../api.ts";
 import { LoginPage } from "../auth/LoginPage.tsx";
 import type { SignedIn } from "../auth/LoginPage.tsx";
+import { SignedInContext } from "../auth/signed-in.ts";
 import { GROUP_LABELS, SCREENS, screensFor } from "./screens.tsx";
 import type { Screen, ScreenGroup } from "./screens.tsx";
 
@@ -89,7 +90,10 @@ export function AppShell({ screens = SCREENS }: { screens?: readonly Screen[] })
 
   const visible = screensFor(who.role, screens);
   const groups = (Object.keys(GROUP_LABELS) as ScreenGroup[])
-    .map((group) => ({ group, screens: visible.filter((screen) => screen.group === group) }))
+    .map((group) => ({
+      group,
+      screens: visible.filter((screen) => screen.group === group && screen.inMenu !== false),
+    }))
     .filter(({ screens: inGroup }) => inGroup.length > 0);
 
   return (
@@ -131,32 +135,34 @@ export function AppShell({ screens = SCREENS }: { screens?: readonly Screen[] })
         </nav>
       )}
       <main className="shell-main">
-        <Routes>
-          <Route
-            index
-            element={
-              <>
-                <h1>Welcome, {who.displayName}</h1>
-                <p>Pick a screen from the menu.</p>
-              </>
-            }
-          />
-          {visible.map((screen) => (
-            <Route key={screen.path} path={screen.path} element={screen.element} />
-          ))}
-          {/* A mistyped address, or an owner screen opened by staff */}
-          <Route
-            path="*"
-            element={
-              <>
-                <h1>No screen here</h1>
-                <p>
-                  <Link to="/">Go to the start screen</Link>
-                </p>
-              </>
-            }
-          />
-        </Routes>
+        <SignedInContext value={who}>
+          <Routes>
+            <Route
+              index
+              element={
+                <>
+                  <h1>Welcome, {who.displayName}</h1>
+                  <p>Pick a screen from the menu.</p>
+                </>
+              }
+            />
+            {visible.map((screen) => (
+              <Route key={screen.path} path={screen.path} element={screen.element} />
+            ))}
+            {/* A mistyped address, or an owner screen opened by staff */}
+            <Route
+              path="*"
+              element={
+                <>
+                  <h1>No screen here</h1>
+                  <p>
+                    <Link to="/">Go to the start screen</Link>
+                  </p>
+                </>
+              }
+            />
+          </Routes>
+        </SignedInContext>
       </main>
     </div>
   );

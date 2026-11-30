@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, feedSignedOut, setCsrfToken } from "../api.ts";
+import { useSignedIn } from "../auth/signed-in.ts";
 import { fetchMock, json, noContent, serve } from "../test-server.ts";
 import { AppShell } from "./AppShell.tsx";
 import type { Screen } from "./screens.tsx";
@@ -27,8 +28,20 @@ function LeaveScreen() {
   );
 }
 
+// A screen opened from another one, which reads who is signed in
+function OneLeaveScreen() {
+  return <h1>One leave, for {useSignedIn()?.role}</h1>;
+}
+
 const SCREENS: Screen[] = [
   { path: "/leave", label: "Leave", group: "desk", element: <LeaveScreen /> },
+  {
+    path: "/leave/:id",
+    label: "One leave",
+    group: "desk",
+    element: <OneLeaveScreen />,
+    inMenu: false,
+  },
   { path: "/owner/prices", label: "Prices", group: "owner", element: <h1>Prices</h1> },
 ];
 
@@ -106,6 +119,15 @@ describe("AppShell", () => {
     expect(within(menu).getByRole("link", { name: "Prices" }).getAttribute("aria-current")).toBe(
       "page",
     );
+  });
+
+  it("leaves a screen opened from another out of the menu, and tells it who is signed in", async () => {
+    serve({ "GET /api/auth/session": json(200, LEE) });
+    renderAt("/leave/3");
+
+    expect(await screen.findByRole("heading", { name: "One leave, for staff" })).toBeDefined();
+    const menu = screen.getByRole("navigation", { name: "Screens" });
+    expect(within(menu).queryByRole("link", { name: "One leave" })).toBeNull();
   });
 
   it("has no owner screen for staff who type its address", async () => {
