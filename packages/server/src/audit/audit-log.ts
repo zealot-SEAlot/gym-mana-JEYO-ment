@@ -33,8 +33,9 @@ export interface AuditEntry {
  * Writes the audit row and its personal values. Call it inside the same transaction as the change
  * it records, so both are saved or neither is (KTD9). Outside a transaction it refuses, because a
  * crash between the change and its audit row would leave a change nobody can trace.
+ * Returns the audit row's id, which a local-only member's personal values point at (U8).
  */
-export function writeAudit(db: GymDatabase, entry: AuditEntry): void {
+export function writeAudit(db: GymDatabase, entry: AuditEntry): number {
   if (!db.$client.inTransaction) {
     throw new Error("writeAudit must run inside the transaction of the change it records");
   }
@@ -59,6 +60,7 @@ export function writeAudit(db: GymDatabase, entry: AuditEntry): void {
       .values({ auditLogId: id, ...value })
       .run();
   }
+  return id;
 }
 
 // Connections that are inside an erasure transaction right now. Kept in server memory, never in
@@ -72,7 +74,9 @@ export function registerErasureFlag(db: Database.Database): void {
 
 /**
  * Runs work in one transaction in which the trigger lets audit_personal_values be redacted.
- * Only the erasure service (U8) calls this. If work throws, the transaction rolls back and every
+ * Only two U8 services call this: the erasure (R62), and a member withdrawing the online backup,
+ * whose values move to the local-only file and are blanked in the gym database (KTD13), the same
+ * purge of the online copy for that member. If work throws, the transaction rolls back and every
  * redaction with it, and the exception switches off either way.
  */
 export function inErasureTransaction<T>(db: Database.Database, work: () => T): T {

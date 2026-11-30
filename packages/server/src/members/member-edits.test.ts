@@ -119,18 +119,120 @@ describe("member edits", () => {
     ]);
   });
 
-  it("edits a member whose details are in the local-only file, and clears an email", () => {
+  // Every text value in the gym file that contains one of the values: the file Litestream copies
+  function inGymFile(values: string[]) {
+    const tables = sqlite
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+      .pluck()
+      .all() as string[];
+    return tables.flatMap((table) =>
+      (
+        sqlite.prepare("SELECT name FROM pragma_table_info(?)").pluck().all(table) as string[]
+      ).flatMap((column) =>
+        values.filter(
+          (value) =>
+            sqlite
+              .prepare(`SELECT 1 FROM "${table}" WHERE instr("${column}", ?) > 0`)
+              .get(value) !== undefined,
+        ),
+      ),
+    );
+  }
+
+  const localValues = () =>
+    localOnly.$client
+      .prepare(
+        "SELECT audit_log_id, member_id, field, before, after, redacted FROM audit_personal_values ORDER BY id",
+      )
+      .all();
+
+  it("logs a local-only member's old and new values in the local-only file, never the gym file (KTD13)", () => {
     const { id } = register("Ben Reyes", false);
 
-    expect(edit(id, { email: "" })).toBe("saved");
+    expect(edit(id, { phone: "0918 765 4321", email: "" })).toBe("saved");
 
-    expect(localOnly.$client.prepare("SELECT email FROM member_details").get()).toEqual({
+    expect(localOnly.$client.prepare("SELECT phone, email FROM member_details").get()).toEqual({
+      phone: "09187654321",
       email: null,
     });
-    expect(personalValues()).toEqual([
-      expect.objectContaining({ field: "email", before: "ana@example.com", after: null }),
+    const auditLogId = sqlite
+      .prepare("SELECT id FROM audit_log WHERE action = 'member_edit'")
+      .pluck()
+      .get();
+    // Who and when stay in the gym's audit log; the values don't
+    expect(personalValues()).toEqual([]);
+    expect(localValues()).toEqual([
+      {
+        audit_log_id: auditLogId,
+        member_id: id,
+        field: "phone",
+        before: "09171234567",
+        after: "09187654321",
+        redacted: 0,
+      },
+      {
+        audit_log_id: auditLogId,
+        member_id: id,
+        field: "email",
+        before: "ana@example.com",
+        after: null,
+        redacted: 0,
+      },
     ]);
+    expect(inGymFile(["Ben Reyes", "09171234567", "09187654321", "ana@example.com"])).toEqual([]);
     expect(edit(999, { phone: "0918 765 4321" })).toBe("member_not_found");
+  });
+
+  it("takes a member's logged values out of the gym file when they withdraw the online backup", () => {
+    const { id } = register();
+    edit(id, { phone: "0918 765 4321" });
+    saveMemberPhoto(gym, localOnly, photosDir, id, Buffer.from("a face"), LEE, NOW);
+    const [photo] = readdirSync(join(photosDir, "online-backup"));
+
+    changeConsents(
+      gym,
+      localOnly,
+      photosDir,
+      id,
+      { consentTextVersion: CONSENT_TEXT.version, onlineBackup: false, reminders: false },
+      LEE,
+      NOW,
+    );
+
+    expect(
+      inGymFile(["Ana Cruz", "09171234567", "09187654321", "ana@example.com", photo!]),
+    ).toEqual([]);
+    // Blanked and marked in the gym file, kept whole in the local-only file
+    expect(
+      sqlite.prepare("SELECT DISTINCT before, after, redacted FROM audit_personal_values").all(),
+    ).toEqual([{ before: null, after: null, redacted: 1 }]);
+    expect(localValues()).toEqual([
+      expect.objectContaining({ field: "phone", before: "09171234567", after: "09187654321" }),
+      expect.objectContaining({ field: "photo", before: null, after: photo }),
+    ]);
+
+    // Back to the online backup: the old values stay private, and a new edit logs in the gym file
+    changeConsents(
+      gym,
+      localOnly,
+      photosDir,
+      id,
+      { consentTextVersion: CONSENT_TEXT.version, onlineBackup: true, reminders: false },
+      LEE,
+      NOW,
+    );
+    edit(id, { email: "ana.cruz@example.com" });
+
+    expect(localValues()).toHaveLength(2);
+    expect(personalValues()).toEqual([
+      expect.objectContaining({ field: "phone", before: null, after: null }),
+      expect.objectContaining({ field: "photo", before: null, after: null }),
+      expect.objectContaining({
+        field: "email",
+        before: "ana@example.com",
+        after: "ana.cruz@example.com",
+      }),
+    ]);
   });
 
   describe("consent changes (R8, KTD13)", () => {

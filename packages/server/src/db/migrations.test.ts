@@ -18,9 +18,10 @@ import { openDatabase } from "./client.ts";
 const GYM_MIGRATIONS = fileURLToPath(new URL("./migrations/gym", import.meta.url));
 const LOCAL_ONLY_MIGRATIONS = fileURLToPath(new URL("./migrations/local-only", import.meta.url));
 
-// Every table the domain package defines, read from its exports
+// Every table the domain package defines for the gym database, read from its exports. The
+// local-only file's audit table shares a name with the gym's, and lives only in that file (U8)
 const tables = Object.values(schema)
-  .filter((value) => is(value, SQLiteTable))
+  .filter((value) => is(value, SQLiteTable) && value !== schema.localAuditPersonalValues)
   .map((table) => getTableConfig(table));
 
 describe("migrations", () => {
@@ -137,10 +138,25 @@ describe("migrations", () => {
   });
 
   describe("local-only file", () => {
-    it("holds only member_details, so no other gym data stays off the online backup", () => {
+    it("holds only member details and their audit values, so no other gym data stays off the online backup", () => {
       const db = migrated("local-only.db", LOCAL_ONLY_MIGRATIONS);
 
-      expect(namesOf(db, "table")).toEqual(["member_details"]);
+      expect(namesOf(db, "table")).toEqual(["audit_personal_values", "member_details"]);
+    });
+
+    it("keeps its audit values append-only, like the gym's: no delete, no change but a redaction (KTD9)", () => {
+      const db = migrated("local-only.db", LOCAL_ONLY_MIGRATIONS);
+      db.exec(
+        "INSERT INTO audit_personal_values (audit_log_id, member_id, field, before, after) VALUES (1, 1, 'phone', '09171234567', '09187654321')",
+      );
+
+      expect(() => db.exec("DELETE FROM audit_personal_values")).toThrow(
+        "audit_personal_values rows cannot be deleted",
+      );
+      // Outside an erasure, even a redaction is refused
+      expect(() =>
+        db.exec("UPDATE audit_personal_values SET before = NULL, after = NULL, redacted = 1"),
+      ).toThrow("audit_personal_values rows can only be redacted by an erasure");
     });
 
     it("gives member_details the same columns as the schema, so details move between files unchanged", () => {

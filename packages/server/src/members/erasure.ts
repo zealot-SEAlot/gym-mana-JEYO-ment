@@ -2,7 +2,13 @@
 // photo, and code are removed, and the personal values in the audit log are blanked. The members
 // row stays as an anonymous placeholder, so their payments, renewals, and check-ins stay in every
 // report with the same totals. Lists and searches leave erased members out (members.service.ts).
-import { auditPersonalValues, memberDetails, members, rejections } from "@jeyos/domain";
+import {
+  auditPersonalValues,
+  localAuditPersonalValues,
+  memberDetails,
+  members,
+  rejections,
+} from "@jeyos/domain";
 import { manilaDate } from "@jeyos/shared";
 import { and, eq } from "drizzle-orm";
 
@@ -59,8 +65,22 @@ export function eraseMember(
       recordManilaDate: manilaDate(now),
       reason,
     });
-    // Both files: a copy an interrupted save or move left behind is in the local-only file
-    localOnly.delete(memberDetails).where(eq(memberDetails.memberId, id)).run();
+    // Both files: a copy an interrupted save or move left behind is in the local-only file, and a
+    // member who declined the backup has their audit values there (KTD13). One transaction of
+    // that file, flagged the same way, since its audit table has the same triggers
+    inErasureTransaction(localOnly.$client, () => {
+      localOnly.delete(memberDetails).where(eq(memberDetails.memberId, id)).run();
+      localOnly
+        .update(localAuditPersonalValues)
+        .set({ before: null, after: null, redacted: true })
+        .where(
+          and(
+            eq(localAuditPersonalValues.memberId, id),
+            eq(localAuditPersonalValues.redacted, false),
+          ),
+        )
+        .run();
+    });
     deleteMemberPhotos(photosDir, id);
     return "erased";
   });

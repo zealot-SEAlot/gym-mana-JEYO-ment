@@ -1,5 +1,7 @@
 // Database table definitions and business rules: expiry replay, membership status, check-in rules, report totals.
 export * from "./schema/index.ts";
+// Kept out of schema/index.ts, which drizzle-kit reads for the gym database (local-only-audit.ts)
+export { localAuditPersonalValues } from "./schema/local-only-audit.ts";
 export {
   checkInRefusal,
   dayPassRefusal,

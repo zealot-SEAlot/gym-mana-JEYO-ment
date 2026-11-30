@@ -12,7 +12,7 @@ import sharp from "sharp";
 
 import type { SignedIn } from "../auth/sessions.ts";
 import type { GymDatabase, LocalOnlyDatabase } from "../db/client.ts";
-import { auditMemberEdit, findDetails } from "./members.service.ts";
+import { findDetails, saveMemberEdit } from "./members.service.ts";
 
 /** Bigger uploads are refused before they are read in full. A phone photo is usually 2 to 6 MB */
 export const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
@@ -88,9 +88,7 @@ export function saveMemberPhoto(
   // "wx" refuses to overwrite a file, though a random name never repeats in practice
   writeFileSync(join(folder, fileName), jpeg, { flag: "wx" });
   try {
-    gym.transaction(() => {
-      auditMemberEdit(gym, id, by, now, [{ field: "photo", before, after: fileName }]);
-      // Last, so a failure here rolls the audit row back too (member-edits.ts)
+    saveMemberEdit(gym, found, id, by, now, [{ field: "photo", before, after: fileName }], () => {
       found.file
         .update(memberDetails)
         .set({ photoFileName: fileName })
