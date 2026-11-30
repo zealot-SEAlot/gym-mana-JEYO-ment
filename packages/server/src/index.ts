@@ -3,6 +3,7 @@ import { createApp } from "./app.ts";
 import { readConfig } from "./config.ts";
 import { openGymDatabase, openLocalOnlyDatabase } from "./db/client.ts";
 import { createHttpsServer } from "./https.ts";
+import { demoDatabase } from "./insights/demo-data.ts";
 import { removeExpiredCopies } from "./release/pre-update-copy.ts";
 
 const config = readConfig(process.env);
@@ -10,7 +11,9 @@ const config = readConfig(process.env);
 const db = openGymDatabase(config.gymDbFile);
 // Next to it, the file Litestream never copies (KTD13). U16 points Litestream at gym.db only
 const localOnlyDb = openLocalOnlyDatabase(config.localOnlyDbFile);
-const server = createHttpsServer(createApp({ ...config, db, localOnlyDb }), config);
+// In demo mode the insights routes read sample history built in memory, never the gym's (R33)
+const insightsDemo = config.insightsDemoMode ? demoDatabase(new Date()) : undefined;
+const server = createHttpsServer(createApp({ ...config, db, localOnlyDb, insightsDemo }), config);
 
 // Pre-update copies hold member data, erased members' too, so each goes 14 days after its
 // release is confirmed (KTD17, R62). Checked at start and every hour, since the PC runs for weeks

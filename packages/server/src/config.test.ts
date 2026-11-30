@@ -36,4 +36,20 @@ describe("readConfig", () => {
     expect(config.localOnlyDbFile).toBe(join(dataDir, "local-only.db"));
     expect(config.updateCopiesDir).toBe(join(dataDir, "update-copies"));
   });
+
+  it("keeps insights demo mode off unless it is set to on (R33)", () => {
+    expect(readConfig({ JEYOS_DATA_DIR: dataDir }).insightsDemoMode).toBe(false);
+    expect(
+      readConfig({ JEYOS_DATA_DIR: dataDir, JEYOS_INSIGHTS_DEMO: "off" }).insightsDemoMode,
+    ).toBe(false);
+    expect(
+      readConfig({ JEYOS_DATA_DIR: dataDir, JEYOS_INSIGHTS_DEMO: "on" }).insightsDemoMode,
+    ).toBe(true);
+  });
+
+  it("refuses a demo mode that is neither on nor off", () => {
+    expect(() => readConfig({ JEYOS_DATA_DIR: dataDir, JEYOS_INSIGHTS_DEMO: "yes" })).toThrow(
+      "JEYOS_INSIGHTS_DEMO",
+    );
+  });
 });

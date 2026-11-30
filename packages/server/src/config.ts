@@ -18,6 +18,8 @@ export type Config = {
   updateCopiesDir: string;
   /** The built client pages */
   clientDir: string;
+  /** Owner insights read sample history instead of the gym's, for presenting them (R33, U15) */
+  insightsDemoMode: boolean;
 };
 
 /** Reads env (process.env when the server starts) and refuses to start on a missing or wrong value. */
@@ -34,6 +36,13 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     throw new Error("JEYOS_PORT must be a whole number from 1 to 65535");
   }
 
+  // Off unless set to "on". Anything else stops the server, so a typo like "yes" can't leave the
+  // presenter thinking demo mode is on, or the owner thinking it is off
+  const demo = env["JEYOS_INSIGHTS_DEMO"] ?? "off";
+  if (demo !== "on" && demo !== "off") {
+    throw new Error("JEYOS_INSIGHTS_DEMO must be on or off");
+  }
+
   return {
     dataDir,
     port,
@@ -45,5 +54,6 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     localOnlyDbFile: join(dataDir, "local-only.db"),
     updateCopiesDir: join(dataDir, "update-copies"),
     clientDir: resolve(import.meta.dirname, "../../client/dist"),
+    insightsDemoMode: demo === "on",
   };
 }

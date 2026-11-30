@@ -16,6 +16,8 @@ import type { GymDatabase, LocalOnlyDatabase } from "./db/client.ts";
 import { deskFeedRouter } from "./events/desk-feed.ts";
 import { errorHandler, HttpError } from "./http/errors.ts";
 import { noStore, securityHeaders } from "./http/security-headers.ts";
+import type { InsightSource } from "./insights/insights.service.ts";
+import { insightsRouter } from "./insights/insights.routes.ts";
 import { membersRouter } from "./members/members.routes.ts";
 import { renewalsRouter } from "./membership/renewals.routes.ts";
 import { outageRouter } from "./outage/outage.routes.ts";
@@ -30,6 +32,8 @@ import { dayPassesRouter } from "./walkins/daypass.routes.ts";
  * Builds the app. clientDir is the folder Vite builds the client into (packages/client/dist), and
  * setupSecretFile is the install script's secret for owner setup. localOnlyDb is the local-only
  * file for members who declined the online backup (KTD13), and photosDir holds member photos.
+ * insightsDemo is the demo database the insights routes read in demo mode (R33); leave it out
+ * when demo mode is off.
  */
 export function createApp({
   clientDir,
@@ -40,6 +44,7 @@ export function createApp({
   dataDir,
   certFile,
   updateCopiesDir,
+  insightsDemo,
 }: {
   clientDir: string;
   setupSecretFile: string;
@@ -50,6 +55,7 @@ export function createApp({
   dataDir: string;
   certFile: string;
   updateCopiesDir: string;
+  insightsDemo?: InsightSource;
 }): Express {
   const app = express();
   const indexFile = join(resolve(clientDir), "index.html");
@@ -88,6 +94,7 @@ export function createApp({
     "/system-status",
     systemStatusRouter(db, localOnlyDb, { dataDir, certFile, updateCopiesDir }),
   );
+  api.use("/insights", insightsRouter(db, localOnlyDb, insightsDemo ?? null));
   api.use(() => {
     throw new HttpError(404, "not_found");
   });

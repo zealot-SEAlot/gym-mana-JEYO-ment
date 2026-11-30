@@ -119,6 +119,12 @@ const EXPECTED: Record<string, Access[]> = {
   "PATCH /api/corrections/payments/:id": ["owner"],
   // Where the data lives, the certificate, and the member totals are the owner's alone (U20)
   "GET /api/system-status": ["owner"],
+  // Which members may not renew and how the shelf sells, and the numbers behind both, are the
+  // owner's alone (R4, R30, R31, KTD12). Staff screens show no demo data, so only the owner's
+  // banner asks whether demo mode is on (R33)
+  "GET /api/insights": ["owner"],
+  "GET /api/insights/demo-mode": ["owner"],
+  "PATCH /api/insights/rules": ["owner"],
   "GET /{*path}": ["anyone"],
 };
 
