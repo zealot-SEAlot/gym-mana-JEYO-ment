@@ -8,6 +8,7 @@ import type { AccountRole } from "@jeyos/shared";
 import type { ReactNode } from "react";
 
 import { RegisterMemberPage } from "../desk/RegisterMemberPage.tsx";
+import { ClockPage } from "../owner/ClockPage.tsx";
 import { DevicesPage } from "../owner/DevicesPage.tsx";
 import { StaffPage } from "../owner/StaffPage.tsx";
 
@@ -56,4 +57,6 @@ export const SCREENS: readonly Screen[] = [
     element: <RegisterMemberPage existingMember />,
   },
   { path: "/owner/devices", label: "Devices", group: "owner", element: <DevicesPage /> },
+  // Saving stops after a clock reset until the owner confirms the time here (KTD7, R56)
+  { path: "/owner/clock", label: "Clock", group: "owner", element: <ClockPage /> },
 ];

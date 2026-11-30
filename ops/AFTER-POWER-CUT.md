@@ -6,7 +6,7 @@ The app saves every record to the disk before the screen says it is saved, so a 
 
 ## During the power cut
 
-1. Check members in by name from the printed member list, and write every visit, payment, and sale in the paper log with its time. (The closing-time member list arrives with U13.)
+1. Check members in by name from the printed member list, and write every visit, payment, and sale in the paper log with its time. Use the **Member list for a power cut** the desk printed at closing time (in the Front desk menu; the Door feed asks for it from the owner's closing time).
 2. Keep every paper page. Nothing gets thrown away until it has been entered.
 
 ## When the power comes back
@@ -21,12 +21,12 @@ Staff can do steps 1 to 7. If a step fails, follow the "If not" note, or call th
 4. **Check that the gym PC kept its address.** On a staff phone, open the gym's bookmarked address. The sign-in page appears with no warning.
    - If the page loads on the gym PC but not on the phone, the gym PC may have a new address. Call the owner (see [If the gym PC has a new address](#if-the-gym-pc-has-a-new-address)). Do not make new certificates.
 5. **Check for a clock warning.** Sign in at the desk. If any screen says *The gym PC's clock is earlier than the last saved record, so nothing was saved*, stop entering records and call the owner.
-   - The owner fixes the clock as in step 2. If the warning stays after the clock is right, the owner must confirm the time in the app. (That confirm-the-clock screen is not built yet. Until it is, call the team.)
+   - The owner fixes the clock as in step 2, then signs in, opens **Clock** under Owner, reads the date shown, and clicks **The date and time are right**. Saving works again.
 6. **Check the last records before the cut.** Ask whoever was on the desk what they saved last, and find it in the app. (The daily report from U11 will show the day's records in one place.)
 7. **Check the door tablet.** Look at the door tablet and reload its page.
    - If it shows **Pair this tablet**, the owner pairs it again with [DEVICE-SETUP.md](DEVICE-SETUP.md#pair-it).
    - Scan one member card. The desk screen shows the scan. (Scanning arrives with U5 and U22.)
-8. **Enter the paper records.** Enter each visit, payment, and sale from the paper log at the time written on paper, not the time now. (The screens for entering them arrive with U13. Until then, keep the paper safe.)
+8. **Enter the paper records.** Enter each visit, payment, and sale from the paper log at the time written on paper, not the time now. Open **Enter from the paper log** in the Front desk menu, choose what the line is, and type the time written on paper in **Time on the paper log**. Staff can enter the last 24 hours; older lines need the owner. Anything the app refuses is listed in the daily report with the reason, so keep that paper page for the owner.
 9. Write today's date and your name at the bottom of the paper log page, under "entered".
 
 ## If the app does not come back

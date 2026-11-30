@@ -148,7 +148,7 @@ describe("owner setup", () => {
     expect(owners()).toHaveLength(1);
   });
 
-  it("refuses a wrong setup secret, and says so when the install script never wrote one", async () => {
+  it("refuses a wrong setup secret, and says so when the install steps never wrote one", async () => {
     expect(await post("/api/setup", { ...FORM, setupSecret: "guess" })).toEqual({
       status: 403,
       body: { error: "setup_secret_wrong" },

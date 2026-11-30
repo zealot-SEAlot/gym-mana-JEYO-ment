@@ -35,7 +35,7 @@ Member cards print from the **Register member** screen after saving a member. Th
 
 ### Optional: print without the print window
 
-At closing time the desk is asked to print the member list for power cuts. (The closing list arrives with U13.) Normally the browser shows a print window first. With kiosk printing, it prints straight to the default printer instead.
+At closing time the desk is asked to print the **Member list for a power cut**. The owner sets when this reminder starts on the **Closing time** screen. Normally the browser shows a print window first. With kiosk printing, it prints straight to the default printer instead.
 
 1. Set the desk printer as the default printer in **Settings > Bluetooth & devices > Printers & scanners**.
 2. Right-click the desktop and choose **New > Shortcut**.

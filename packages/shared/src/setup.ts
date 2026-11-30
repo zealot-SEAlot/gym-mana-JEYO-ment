@@ -5,7 +5,7 @@ import { displayNameSchema, signInNameSchema } from "./accounts.ts";
 import { passwordSchema } from "./password.ts";
 
 export const setupSchema = z.object({
-  // The secret the install script wrote to the data folder, proving the person is at the gym PC
+  // The secret the install steps wrote to the data folder, proving the person is at the gym PC
   setupSecret: z.string().trim().min(1, "Enter the setup secret"),
   displayName: displayNameSchema,
   signInName: signInNameSchema,

@@ -1,10 +1,16 @@
+import type { Server } from "node:http";
+import type { AddressInfo } from "node:net";
+
 import type Database from "better-sqlite3";
 import type { Request, Response } from "express";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { createApp } from "../app.ts";
+import { startSession } from "../auth/sessions.ts";
 import type { GymDatabase } from "../db/client.ts";
+import { openLocalOnlyDatabase } from "../db/client.ts";
 import { openTestDatabase } from "../db/test-database.ts";
-import { confirmClock } from "./clock-guard.ts";
+import { clockState, confirmClock } from "./clock-guard.ts";
 import { errorHandler } from "./errors.ts";
 
 describe("clock guard", () => {
@@ -103,5 +109,79 @@ describe("clock guard", () => {
 
     expect(response.status).toHaveBeenCalledWith(409);
     expect(response.json).toHaveBeenCalledWith({ error: "clock_behind" });
+  });
+});
+
+describe("the owner's clock routes", () => {
+  let sqlite: Database.Database;
+  let db: GymDatabase;
+  let server: Server;
+  let baseUrl: string;
+  let owner: Record<string, string>;
+
+  beforeEach(async () => {
+    ({ sqlite, db } = openTestDatabase());
+    server = createApp({
+      clientDir: "no-client",
+      setupSecretFile: "no-secret",
+      db,
+      localOnlyDb: openLocalOnlyDatabase(":memory:"),
+      photosDir: "no-photos",
+    }).listen(0);
+    await new Promise((done) => server.once("listening", done));
+    baseUrl = `http://localhost:${(server.address() as AddressInfo).port}`;
+    const session = startSession(db, 1, new Date());
+    owner = { Cookie: `__Host-jeyos-session=${session.token}`, "X-CSRF-Token": session.csrfToken };
+  });
+
+  afterEach(async () => {
+    await new Promise((done) => server.close(done));
+    sqlite.close();
+  });
+
+  // A record saved while the clock ran a year fast, so the real clock now reads behind it
+  function recordFromTheFuture(): string {
+    const future = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
+    sqlite.prepare("UPDATE system_state SET latest_entered_at = ?").run(future);
+    return future;
+  }
+
+  it("shows the owner that the clock reads behind the latest record", async () => {
+    const future = recordFromTheFuture();
+
+    const response = await fetch(`${baseUrl}/api/clock`, { headers: owner });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      latestEnteredAt: future,
+      behind: true,
+      confirmedAt: null,
+    });
+  });
+
+  it("lets saving start again once the owner confirms the clock, and records who did", async () => {
+    recordFromTheFuture();
+
+    const response = await fetch(`${baseUrl}/api/clock/confirm`, {
+      method: "POST",
+      headers: owner,
+    });
+
+    expect(response.status).toBe(200);
+    const state = (await response.json()) as { behind: boolean; confirmedAt: string };
+    expect(state.behind).toBe(false);
+    expect(state.confirmedAt).not.toBeNull();
+    expect(
+      sqlite.prepare("SELECT clock_confirmed_by_account_id FROM system_state").pluck().get(),
+    ).toBe(1);
+  });
+
+  it("is not behind before any record exists", () => {
+    expect(clockState(db, new Date("2026-11-30T00:00:00.000Z"))).toEqual({
+      now: "2026-11-30T00:00:00.000Z",
+      latestEnteredAt: null,
+      behind: false,
+      confirmedAt: null,
+    });
   });
 });
