@@ -38,5 +38,9 @@ export function dailyReportWithNames(
     renewals: report.renewals.map((row) => ({ ...row, name: nameOf(row.memberId) })),
     deskCheckIns: report.deskCheckIns.map((row) => ({ ...row, name: nameOf(row.memberId) })),
     expiringSoon: report.expiringSoon.map((row) => ({ ...row, name: nameOf(row.memberId) })),
+    possibleDoublePayments: report.possibleDoublePayments.map((row) => ({
+      ...row,
+      name: nameOf(row.memberId),
+    })),
   };
 }

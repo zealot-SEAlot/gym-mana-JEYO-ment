@@ -78,6 +78,15 @@ export interface DailyReport {
     enteredByName: string | null;
   }[];
   refusedBackEntries: AuditRow[];
+  // Paper renewals for members who had already renewed again in the system (U13)
+  possibleDoublePayments: {
+    renewalId: number;
+    memberId: number;
+    name: string | null;
+    occurredAt: string;
+    laterRenewalId: number;
+    laterOccurredAt: string;
+  }[];
   expiringSoon: { memberId: number; expiresOn: string | null; name: string | null }[];
   lowStock: {
     productId: number;
@@ -110,6 +119,15 @@ const KIND_WORDS = { membership: "Renewal", day_pass: "Day pass", sale: "Sale" }
 
 const recordWord = (name: string) => RECORD_WORDS[name] ?? name;
 const memberName = (name: string | null) => name ?? "Erased member";
+// Why a paper record was refused, in plain words: the door's reasons plus the paper log's own
+// (U13). A code with no words here is shown as it is, so nothing is hidden
+const REFUSAL_WORDS: Partial<Record<string, string>> = {
+  ...REASON_WORDS,
+  entry_needs_owner: "Older than 24 hours, so only the owner can enter it.",
+  entry_in_future: "The paper time is later than now.",
+  reference_on_file: "That reference number is already on file.",
+  plan_retired: "That plan is no longer offered.",
+};
 const outage = (mode: EntryMode) => (mode === "after_outage" ? " (entered after an outage)" : "");
 const paidHow = (row: PaidRow) =>
   `${METHOD_WORDS[row.method]}${row.referenceNumber === null ? "" : ` ref ${row.referenceNumber}`}`;
@@ -336,12 +354,27 @@ function Report({ report }: { report: DailyReport }) {
           </Rows>
           {report.refusedBackEntries.length > 0 && (
             <>
-              <p>Refused, too old for staff to enter (the owner must enter these):</p>
+              <p>Refused paper records (the owner checks each one):</p>
               <ul>
                 {report.refusedBackEntries.map((refused) => (
                   <li key={refused.id}>
                     {recordWord(refused.tableName)} by {refused.accountName} at{" "}
                     {gymTime(refused.actedAt)}
+                    {refused.reason !== null &&
+                      `. ${REFUSAL_WORDS[refused.reason] ?? refused.reason}`}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {report.possibleDoublePayments.length > 0 && (
+            <>
+              <p>Paid twice? These paper renewals came after the member had already renewed:</p>
+              <ul>
+                {report.possibleDoublePayments.map((pair) => (
+                  <li key={pair.renewalId}>
+                    {memberName(pair.name)}: paper renewal at {gymTime(pair.occurredAt)}, already
+                    renewed for {longDate(manilaDate(new Date(pair.laterOccurredAt)))}
                   </li>
                 ))}
               </ul>

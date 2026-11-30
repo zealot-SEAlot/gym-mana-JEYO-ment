@@ -23,6 +23,7 @@ const EMPTY: DailyReport = {
   eWalletPayments: [],
   afterOutage: [],
   refusedBackEntries: [],
+  possibleDoublePayments: [],
   expiringSoon: [],
   lowStock: [],
 };
@@ -168,6 +169,43 @@ describe("DailyReportPage", () => {
     expect(
       screen.getByText(
         "Sale voided by Jeyo on September 16, 2026 at 8:00 AM: Customer returned it",
+      ),
+    ).toBeDefined();
+  });
+
+  it("lists refused paper records with why, and paper renewals that may have been paid twice (U13)", async () => {
+    serve({
+      "GET /api/reports/daily?date=2026-09-15": json(200, {
+        ...EMPTY,
+        refusedBackEntries: [
+          {
+            id: 4,
+            tableName: "check_ins",
+            rowId: null,
+            action: "back_entry_refused",
+            accountName: "Lee",
+            actedAt: utc("09:00"),
+            reason: "already_used_today",
+          },
+        ],
+        possibleDoublePayments: [
+          {
+            renewalId: 2,
+            memberId: 1,
+            name: "Ana Reyes",
+            occurredAt: utc("17:00"),
+            laterRenewalId: 3,
+            laterOccurredAt: new Date("2026-09-16T08:00:00+08:00").toISOString(),
+          },
+        ],
+      }),
+    });
+    render(<DailyReportPage />);
+
+    expect(await screen.findByText(/Already used today\./)).toBeDefined();
+    expect(
+      screen.getByText(
+        "Ana Reyes: paper renewal at 5:00 PM, already renewed for September 16, 2026",
       ),
     ).toBeDefined();
   });

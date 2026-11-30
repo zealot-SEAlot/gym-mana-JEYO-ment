@@ -7,6 +7,7 @@
 import type { AccountRole } from "@jeyos/shared";
 import type { ReactNode } from "react";
 
+import { BackEntryPage } from "../desk/BackEntryPage.tsx";
 import { CheckInByName } from "../desk/CheckInByName.tsx";
 import { DailyReportPage } from "../desk/DailyReportPage.tsx";
 import { DoorFeed } from "../desk/DoorFeed.tsx";
@@ -17,12 +18,14 @@ import { RegisterMemberPage } from "../desk/RegisterMemberPage.tsx";
 import { RenewPage } from "../desk/RenewPage.tsx";
 import { SalePage } from "../desk/SalePage.tsx";
 import { SellDayPass } from "../desk/SellDayPass.tsx";
+import { ClosingTimeSetting } from "../owner/ClosingTimeSetting.tsx";
 import { DevicesPage } from "../owner/DevicesPage.tsx";
 import { MemberCodesPage } from "../owner/MemberCodesPage.tsx";
 import { PlansPage } from "../owner/PlansPage.tsx";
 import { ProductsPage } from "../owner/ProductsPage.tsx";
 import { RestockPage } from "../owner/RestockPage.tsx";
 import { StaffPage } from "../owner/StaffPage.tsx";
+import { ClosingList } from "../print/ClosingList.tsx";
 
 export type ScreenGroup = "desk" | "owner";
 
@@ -120,5 +123,25 @@ export const SCREENS: readonly Screen[] = [
     label: "Daily report",
     group: "desk",
     element: <DailyReportPage />,
+  },
+  // A power cut: the list printed at closing time, and the paper log typed in afterward (R45, R46)
+  {
+    path: "/desk/closing-list",
+    label: "Member list for a power cut",
+    group: "desk",
+    element: <ClosingList />,
+  },
+  {
+    path: "/desk/paper-log",
+    label: "Enter from the paper log",
+    group: "desk",
+    element: <BackEntryPage />,
+  },
+  // When the desk is asked to print the list (R45, KTD18)
+  {
+    path: "/owner/closing-time",
+    label: "Closing time",
+    group: "owner",
+    element: <ClosingTimeSetting />,
   },
 ];

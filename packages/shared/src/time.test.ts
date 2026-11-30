@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addPlanLength, manilaDate } from "./time.ts";
+import { addPlanLength, fromManilaTime, manilaDate, manilaTimeOfDay } from "./time.ts";
 
 describe("manilaDate", () => {
   it("stays on September 15 until 23:59:59 in Manila, which is 15:59:59 UTC", () => {
@@ -45,5 +45,24 @@ describe("addPlanLength", () => {
     expect(() => addPlanLength("2026-09-15", 0, "month")).toThrow("positive whole number");
     expect(() => addPlanLength("2026-09-15", -1, "day")).toThrow("positive whole number");
     expect(() => addPlanLength("2026-09-15", 1.5, "month")).toThrow("positive whole number");
+  });
+});
+
+describe("fromManilaTime", () => {
+  it("reads 5:00 PM on September 30 in Manila as 9:00 AM UTC", () => {
+    expect(fromManilaTime("2026-09-30T17:00")?.toISOString()).toBe("2026-09-30T09:00:00.000Z");
+  });
+
+  it.each([["2026-02-30T10:00"], ["2026-09-30T25:00"], ["2026-09-30 17:00"], ["5 PM"], [""]])(
+    "refuses %j",
+    (text) => {
+      expect(fromManilaTime(text)).toBeNull();
+    },
+  );
+});
+
+describe("manilaTimeOfDay", () => {
+  it("shows 13:00 UTC as 21:00 in Manila", () => {
+    expect(manilaTimeOfDay(new Date("2026-09-30T13:00:00Z"))).toBe("21:00");
   });
 });

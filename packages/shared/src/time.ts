@@ -35,3 +35,24 @@ export function addPlanLength(date: string, length: number, unit: PlanLengthUnit
   }
   return day;
 }
+
+// A Manila wall-clock time the way a date-and-time box gives it, like "2026-09-30T17:00"
+const MANILA_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+
+/**
+ * The moment a Manila wall-clock time names, like "2026-09-30T17:00" for 5:00 PM on September 30
+ * in Manila, or null for text that isn't such a time. The paper log's times are Manila times, so
+ * the gym PC reads them this way whatever time zone it or the phone is set to (R46, U13).
+ */
+export function fromManilaTime(text: string): Date | null {
+  if (!MANILA_TIME.test(text)) {
+    return null;
+  }
+  const moment = DateTime.fromISO(text, { zone: MANILA });
+  return moment.isValid ? moment.toJSDate() : null;
+}
+
+/** The time of day on a Manila clock as HH:mm, like "21:00", for the closing-time prompt (R45). */
+export function manilaTimeOfDay(instant: Date): string {
+  return DateTime.fromJSDate(instant, { zone: MANILA }).toFormat("HH:mm");
+}

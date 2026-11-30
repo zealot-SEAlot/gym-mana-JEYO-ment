@@ -13,6 +13,7 @@ import { checkIns, rejections } from "../schema/checkins.ts";
 import { renewals } from "../schema/memberships.ts";
 import { sales } from "../schema/sales.ts";
 import { dayPasses } from "../schema/walkins.ts";
+import { possibleDoublePayments } from "./double-payments.ts";
 import { membershipSection } from "./membership-section.ts";
 import { paymentsOn } from "./payments-section.ts";
 import { salesSection } from "./sales-section.ts";
@@ -161,6 +162,9 @@ export function dailyReport(gym: GymReader, manilaDate: string, closingTime: str
     eWalletPayments: eWallet,
     afterOutage: afterOutage(gym, manilaDate),
     refusedBackEntries,
+    // Paper renewals for members who had already paid again in the system (U13): the owner checks
+    // whether they really paid twice and voids one if not (U12)
+    possibleDoublePayments: possibleDoublePayments(gym, manilaDate),
     // As that day showed them, not as today shows them (U11 step 1)
     expiringSoon: membership.expiringSoon,
     lowStock: sold.lowStock,
