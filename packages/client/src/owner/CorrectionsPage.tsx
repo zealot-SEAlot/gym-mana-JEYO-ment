@@ -5,13 +5,7 @@
 // service, so the stock, expiries, and that day's report all follow (KTD19, R61). Opened from the
 // menu, or from the daily report as /owner/corrections?date=2026-09-15. Owner only; the server
 // refuses staff anyway (KTD6).
-import {
-  correctPaymentSchema,
-  formatCentavos,
-  manilaDate,
-  PAYMENT_METHODS,
-  voidSchema,
-} from "@jeyos/shared";
+import { correctPaymentSchema, formatCentavos, manilaDate, voidSchema } from "@jeyos/shared";
 import type { PaymentMethod } from "@jeyos/shared";
 import { useEffect, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
@@ -19,12 +13,13 @@ import { useSearchParams } from "react-router";
 
 import { api, ApiError } from "../api.ts";
 import {
+  METHOD_WORDS,
+  PaidBy,
+  TextField,
   errorMessage,
   fieldErrorsOf,
   gymTime,
   longDate,
-  METHOD_WORDS,
-  TextField,
 } from "../forms.tsx";
 import type { FieldErrors } from "../forms.tsx";
 
@@ -445,32 +440,13 @@ function CorrectPaymentForm({
   return (
     <form aria-label="Change how it was paid" onSubmit={submit}>
       {error !== null && <p role="alert">{error}</p>}
-      <label>
-        Paid by
-        <select
-          value={method}
-          onChange={(event) => {
-            setMethod(event.target.value as PaymentMethod);
-          }}
-        >
-          {PAYMENT_METHODS.map((name) => (
-            <option key={name} value={name}>
-              {METHOD_WORDS[name]}
-            </option>
-          ))}
-        </select>
-      </label>
-      {method !== "cash" && (
-        <TextField
-          label="Reference number"
-          autoComplete="off"
-          value={referenceNumber}
-          onChange={(event) => {
-            setReferenceNumber(event.target.value);
-          }}
-          errors={fieldErrors.referenceNumber}
-        />
-      )}
+      <PaidBy
+        method={method}
+        onMethod={setMethod}
+        referenceNumber={referenceNumber}
+        onReferenceNumber={setReferenceNumber}
+        errors={fieldErrors.referenceNumber}
+      />
       <TextField
         label="Why change it"
         autoComplete="off"
