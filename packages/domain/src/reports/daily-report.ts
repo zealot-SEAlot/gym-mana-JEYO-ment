@@ -99,6 +99,7 @@ export function dailyReport(gym: GymReader, manilaDate: string, closingTime: str
   const closingAt = new Date(`${manilaDate}T${closingTime}:00+08:00`).toISOString();
   const forThisDay = eq(auditLog.recordManilaDate, manilaDate);
   const audit = {
+    id: auditLog.id,
     tableName: auditLog.tableName,
     rowId: auditLog.rowId,
     action: auditLog.action,
