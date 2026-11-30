@@ -23,7 +23,7 @@ import { sellDayPass } from "../walkins/daypass.service.ts";
  * R48 window, a member already checked in that day, a reference already on file, and so on) is
  * stored as a back_entry_refused audit row with what was on paper and why, then thrown on, so
  * the screen says why too. The service's own transaction has rolled back by then, so the refusal
- * is saved in a transaction of its own. U11's report lists these rows (outageSection).
+ * is saved in a transaction of its own. U11's daily report lists these rows.
  */
 function backEnter<T>(
   gym: GymDatabase,

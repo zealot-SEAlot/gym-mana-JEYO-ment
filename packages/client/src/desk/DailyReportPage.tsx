@@ -78,6 +78,15 @@ export interface DailyReport {
     enteredByName: string | null;
   }[];
   refusedBackEntries: AuditRow[];
+  // Paper renewals for members who had already renewed again in the system (U13)
+  possibleDoublePayments: {
+    renewalId: number;
+    memberId: number;
+    name: string | null;
+    occurredAt: string;
+    laterRenewalId: number;
+    laterOccurredAt: string;
+  }[];
   expiringSoon: { memberId: number; expiresOn: string | null; name: string | null }[];
   lowStock: {
     productId: number;
@@ -336,12 +345,26 @@ function Report({ report }: { report: DailyReport }) {
           </Rows>
           {report.refusedBackEntries.length > 0 && (
             <>
-              <p>Refused, too old for staff to enter (the owner must enter these):</p>
+              <p>Refused paper records (the owner checks each one):</p>
               <ul>
                 {report.refusedBackEntries.map((refused) => (
                   <li key={refused.id}>
                     {recordWord(refused.tableName)} by {refused.accountName} at{" "}
                     {gymTime(refused.actedAt)}
+                    {refused.reason !== null && `, refused: ${refused.reason}`}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {report.possibleDoublePayments.length > 0 && (
+            <>
+              <p>Paid twice? These paper renewals came after the member had already renewed:</p>
+              <ul>
+                {report.possibleDoublePayments.map((pair) => (
+                  <li key={pair.renewalId}>
+                    {memberName(pair.name)}: paper renewal at {gymTime(pair.occurredAt)}, already
+                    renewed for {longDate(manilaDate(new Date(pair.laterOccurredAt)))}
                   </li>
                 ))}
               </ul>

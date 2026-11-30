@@ -1,7 +1,7 @@
 // Typing in the paper log against a real test database (U13). The R48 window itself is tested in
 // entry-context.test.ts and each owning service's dating in its own tests; these prove the paper
 // records reach those services with an after-outage context, and that every refusal is listed.
-import { possibleDoublePayments } from "@jeyos/domain";
+import { dailyReport, possibleDoublePayments } from "@jeyos/domain";
 import { CONSENT_TEXT, registerMemberSchema } from "@jeyos/shared";
 import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -183,6 +183,8 @@ describe("back-entry service", () => {
         laterOccurredAt: manila("2026-10-01T08:00").toISOString(),
       },
     ]);
+    // The daily report shows the same pair, for the owner to check (U11)
+    expect(dailyReport(gym, "2026-09-30", "21:00").possibleDoublePayments).toHaveLength(1);
     // The owner voids the second payment, and the flag goes on its own (R61)
     voidRenewal(gym, deskRenewal, OWNER, "Paid twice");
     expect(possibleDoublePayments(gym, "2026-09-30")).toEqual([]);

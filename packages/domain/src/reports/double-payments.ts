@@ -1,4 +1,4 @@
-// The power-cut flag of the daily report (U13 plan step 4), for U11 to add to the report. Worked
+// The power-cut flag of the daily report (U13 plan step 4), listed by dailyReport. Worked
 // out from the records each time, like every section, so a void clears the flag on its own (R61).
 // No names, like membershipSection: U11 adds them by member id. Refused paper records need nothing
 // here: U11's report lists the back_entry_refused audit rows back-entry.service.ts writes.
