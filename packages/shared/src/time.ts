@@ -56,3 +56,26 @@ export function fromManilaTime(text: string): Date | null {
 export function manilaTimeOfDay(instant: Date): string {
   return DateTime.fromJSDate(instant, { zone: MANILA }).toFormat("HH:mm");
 }
+
+/**
+ * A Manila calendar day moved by whole days, back for a negative number: "2026-11-30" and -13
+ * give "2026-11-17". The owner's insights count back from today with it (U15).
+ */
+export function addDays(date: string, days: number): string {
+  const start = DateTime.fromISO(date, { zone: MANILA });
+  if (!ISO_DATE.test(date) || !start.isValid || !Number.isInteger(days)) {
+    throw new Error(`Invalid date or day count: ${date}, ${days}`);
+  }
+  return start.plus({ days }).toISODate();
+}
+
+/** How many days from one Manila calendar day to another: 0 for the same day, negative if earlier. */
+export function daysBetween(from: string, to: string): number {
+  const start = DateTime.fromISO(from, { zone: MANILA });
+  const end = DateTime.fromISO(to, { zone: MANILA });
+  if (!ISO_DATE.test(from) || !ISO_DATE.test(to) || !start.isValid || !end.isValid) {
+    throw new Error(`Invalid date: ${from}, ${to}`);
+  }
+  // Manila has no daylight saving, so two midnights are always whole days apart
+  return Math.round(end.diff(start, "days").days);
+}
