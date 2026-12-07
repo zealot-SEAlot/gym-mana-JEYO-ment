@@ -24,7 +24,13 @@ import { validateBody } from "../http/validate.ts";
 import { carryOverExpiry, expiryOf } from "../membership/ledger.ts";
 import { eraseMember } from "./erasure.ts";
 import { changeConsents, editMember, replaceCode, replaceEveryCode } from "./member-edits.ts";
-import { findMember, listMembers, registerMember, searchMembers } from "./members.service.ts";
+import {
+  findMember,
+  importReconciliation,
+  listMembers,
+  registerMember,
+  searchMembers,
+} from "./members.service.ts";
 import type { Member } from "./members.service.ts";
 import { memberPhotoPath, PHOTO_MAX_BYTES, preparePhoto, saveMemberPhoto } from "./photos.ts";
 
@@ -45,8 +51,12 @@ const listQuery = z.object({
   date: z.iso.date("Enter a date like 2026-11-24").optional(),
 });
 
+// ?date=2026-11-24, go-live day as a Manila date, for the import check
+const goLiveQuery = z.object({ date: z.iso.date("Enter a date like 2026-11-24") });
+
 /**
- * POST /, GET / (search by ?name=, or the whole list for ?date=), GET /:id, PATCH /:id,
+ * POST /, GET / (search by ?name=, or the whole list for ?date=), GET /import-reconciliation?date=,
+ * GET /:id, PATCH /:id,
  * GET /:id/qr.svg, POST /:id/photo, GET /:id/photo, POST /:id/consents, POST /:id/code,
  * POST /codes, POST /:id/erasure, and POST /:id/carried-over-expiry. photosDir is config.photosDir.
  */
@@ -99,6 +109,18 @@ export function membersRouter(
     // The member list with each status (R10, R12). ?date= shows an earlier Manila day as it was
     // then; without it, today
     response.json(listMembers(gym, localOnly, query.data.date ?? today));
+  });
+
+  // The go-live import check (U21, R44): the carried-over dates split the way the owner split the
+  // paper baseline. Owner only, like entering the dates. Before /:id, which would take the name
+  router.get("/import-reconciliation", allow("owner"), (request, response) => {
+    const query = goLiveQuery.safeParse(request.query);
+    if (!query.success) {
+      throw new HttpError(400, "invalid_request", {
+        fields: z.flattenError(query.error).fieldErrors,
+      });
+    }
+    response.json(importReconciliation(gym, localOnly, query.data.date, manilaDate(new Date())));
   });
 
   // expiresOn and status are worked out from the ledger on every read, never stored (KTD8)

@@ -6,6 +6,7 @@
 import {
   consents,
   expiryDate,
+  importSummary,
   ledgersOf,
   localAuditPersonalValues,
   memberDetails,
@@ -245,6 +246,34 @@ export function listMembers(gym: GymDatabase, localOnly: LocalOnlyDatabase, mani
       return { id, name: name ?? "", expiresOn, status: statusOn(expiresOn, manilaDay) };
     })
     .sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
+}
+
+/**
+ * The go-live import check (U21, R44): every member with a carried-over date that isn't voided,
+ * by name, and how many of those dates were still active or already expired on goLiveDay, the way
+ * the owner split the paper baseline. It reads the carried-over date itself, not the member's
+ * expiry now, so a member who renewed since go-live still counts as the paper did. today is the
+ * Manila date now, so members entered after goLiveDay are listed too.
+ */
+export function importReconciliation(
+  gym: GymDatabase,
+  localOnly: LocalOnlyDatabase,
+  goLiveDay: string,
+  today: string,
+) {
+  const ledgers = ledgersOf(gym);
+  const entries = listMembers(gym, localOnly, today).flatMap(({ id, name }) => {
+    const expiresOn = ledgers.get(id)?.carriedOverExpiresOn ?? null;
+    return expiresOn === null ? [] : [{ id, name, expiresOn }];
+  });
+  return {
+    goLiveDay,
+    ...importSummary(
+      entries.map((entry) => entry.expiresOn),
+      goLiveDay,
+    ),
+    entries,
+  };
 }
 
 /** A member with their details, or null for an id that doesn't exist or was erased (R62). */

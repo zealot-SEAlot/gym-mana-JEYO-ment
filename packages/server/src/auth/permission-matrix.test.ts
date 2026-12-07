@@ -59,6 +59,8 @@ const EXPECTED: Record<string, Access[]> = {
   "POST /api/members/:id/erasure": ["owner"],
   // Making a member active without a payment is the owner's alone (R4, R44)
   "POST /api/members/:id/carried-over-expiry": ["owner"],
+  // Checking the go-live import against the paper is the owner's, like entering the dates (U21)
+  "GET /api/members/import-reconciliation": ["owner"],
   // The desk checks the day's takings; the door tablet never sees money (R27, R42)
   "GET /api/payments": ["owner", "staff"],
   // The one route the door tablet may write to (R42, R54); staff check in at the desk instead

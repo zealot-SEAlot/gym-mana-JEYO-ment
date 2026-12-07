@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { CONSENT_TEXT } from "@jeyos/shared";
+import { CONSENT_TEXT, manilaDate } from "@jeyos/shared";
 import type Database from "better-sqlite3";
 import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -303,6 +303,68 @@ describe("member routes", () => {
         details: { fields: { expiresOn: ["Enter a date like 2026-10-30"] } },
       });
       expect((await carryOver(999, "2026-10-30")).status).toBe(404);
+    });
+
+    // U21 test scenarios: the counts by status match the entries, and import day earns ₱0
+    it("checks the go-live import: counts by status match the entries, and no income", async () => {
+      const ana = await register({ ...FORM, name: "Ana Cruz" });
+      // Declined the online backup, so her name is in the local-only file
+      const ben = await register({
+        ...FORM,
+        name: "Ben Santos",
+        onlineBackup: false,
+        reminders: false,
+      });
+      const carla = await register({ ...FORM, name: "Carla Diaz" });
+      const dino = await register({ ...FORM, name: "Dino Reyes" });
+      // Registered at the desk with no carried-over date, so not part of the import
+      await register({ ...FORM, name: "Eva Lim" });
+      await carryOver(ana.body.id, "2026-12-31");
+      // The expiry day itself is still active (R55)
+      await carryOver(ben.body.id, "2026-11-30");
+      await carryOver(carla.body.id, "2026-11-29");
+      // Read off the wrong line, voided, and entered again: only the right date counts
+      await carryOver(dino.body.id, "2027-01-15");
+      const voided = await call(
+        "POST",
+        "/corrections/carried-over-expiries/4/void",
+        { reason: "Read the wrong line" },
+        owner,
+      );
+      expect(voided.status).toBe(204);
+      await carryOver(dino.body.id, "2026-10-15");
+
+      const check = await call(
+        "GET",
+        "/members/import-reconciliation?date=2026-11-30",
+        undefined,
+        owner,
+      );
+
+      expect(await check.json()).toEqual({
+        goLiveDay: "2026-11-30",
+        stillActive: 2,
+        alreadyExpired: 2,
+        entries: [
+          { id: ana.body.id, name: "Ana Cruz", expiresOn: "2026-12-31" },
+          { id: ben.body.id, name: "Ben Santos", expiresOn: "2026-11-30" },
+          { id: carla.body.id, name: "Carla Diaz", expiresOn: "2026-11-29" },
+          { id: dino.body.id, name: "Dino Reyes", expiresOn: "2026-10-15" },
+        ],
+      });
+      // Carried-over dates are not payments, so the import day's report shows ₱0 (R44)
+      const today = manilaDate(new Date());
+      const report = (await (await call("GET", `/reports/daily?date=${today}`)).json()) as {
+        income: { membershipCentavos: number };
+      };
+      expect(report.income.membershipCentavos).toBe(0);
+    });
+
+    it("needs a go-live day for the import check", async () => {
+      const response = await call("GET", "/members/import-reconciliation", undefined, owner);
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ error: "invalid_request" });
     });
   });
 

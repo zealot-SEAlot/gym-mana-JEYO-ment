@@ -17,6 +17,7 @@ export {
   type Ledger,
   type LedgerRenewal,
 } from "./membership/expiry.ts";
+export { type ImportSummary, importSummary } from "./membership/import-summary.ts";
 export { type GymReader, ledgersOf } from "./membership/ledgers.ts";
 export { statusOn } from "./membership/status.ts";
 export { type DailyReport, dailyReport } from "./reports/daily-report.ts";
