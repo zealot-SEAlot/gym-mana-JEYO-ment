@@ -10,6 +10,7 @@ import type { FieldErrors } from "../forms.tsx";
 
 export function CarryOverExpiry({ memberId, name }: { memberId: number; name: string }) {
   const [expiresOn, setExpiresOn] = useState("");
+  const [readBack, setReadBack] = useState("");
   const [saved, setSaved] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [error, setError] = useState<string | null>(null);
@@ -21,6 +22,16 @@ export function CarryOverExpiry({ memberId, name }: { memberId: number; name: st
     const parsed = carryOverExpirySchema.safeParse({ expiresOn });
     if (!parsed.success) {
       setFieldErrors(fieldErrorsOf(parsed.error.issues));
+      return;
+    }
+    // Double-read entry (U21, Risks): a second person reads the date from the paper and it is
+    // typed again. A slip in either typing shows here, before anything is saved
+    if (readBack !== expiresOn) {
+      setFieldErrors({
+        readBack: [
+          "The two dates differ. Read the date from the paper again and fix the wrong one.",
+        ],
+      });
       return;
     }
     setFieldErrors({});
@@ -71,6 +82,17 @@ export function CarryOverExpiry({ memberId, name }: { memberId: number; name: st
           setExpiresOn(event.target.value);
         }}
         errors={fieldErrors.expiresOn}
+      />
+      <p>Then a second person reads the date aloud from the paper, and you type it again.</p>
+      <TextField
+        label="Same date, read back from the paper"
+        name="readBack"
+        type="date"
+        value={readBack}
+        onChange={(event) => {
+          setReadBack(event.target.value);
+        }}
+        errors={fieldErrors.readBack}
       />
       <button type="submit" disabled={busy}>
         {busy ? "Saving…" : "Save expiry date"}

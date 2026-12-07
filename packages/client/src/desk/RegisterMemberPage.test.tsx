@@ -240,10 +240,24 @@ describe("RegisterMemberPage", () => {
       await screen.findByRole("status");
     }
 
-    function enterDate(day: string): void {
+    // The owner types the date, then types it again as a second person reads it (U21)
+    function enterDate(day: string, readBack = day): void {
       fireEvent.change(screen.getByLabelText("Last active day"), { target: { value: day } });
+      fireEvent.change(screen.getByLabelText("Same date, read back from the paper"), {
+        target: { value: readBack },
+      });
       fireEvent.click(screen.getByRole("button", { name: "Save expiry date" }));
     }
+
+    it("saves nothing when the read-back date differs (U21 double-read)", async () => {
+      await addAna(noContent);
+
+      enterDate("2026-10-30", "2026-10-03");
+
+      expect(screen.getByText(/The two dates differ/)).toBeDefined();
+      // Only the registration went to the server
+      expect(sent()).toHaveLength(1);
+    });
 
     it("saves the logbook's expiry date and says how long the member is active", async () => {
       await addAna(noContent);
