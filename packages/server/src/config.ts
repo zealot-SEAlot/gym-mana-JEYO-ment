@@ -20,6 +20,13 @@ export type Config = {
   clientDir: string;
   /** Owner insights read sample history instead of the gym's, for presenting them (R33, U15) */
   insightsDemoMode: boolean;
+  /** The key that signs each published copy for the owner's view from home (KTD13, U17) */
+  publishKeyFile: string;
+  /**
+   * The folder standing in for the bucket's publish prefix, or null when the online extras
+   * aren't set up, so nothing is published (U17, ops/ONLINE-SETUP.md)
+   */
+  publishFolder: string | null;
 };
 
 /** Reads env (process.env when the server starts) and refuses to start on a missing or wrong value. */
@@ -42,6 +49,10 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (demo !== "on" && demo !== "off") {
     throw new Error("JEYOS_INSIGHTS_DEMO must be on or off");
   }
+  const publishFolder = env["JEYOS_PUBLISH_FOLDER"] ?? null;
+  if (publishFolder !== null && !isAbsolute(publishFolder)) {
+    throw new Error("JEYOS_PUBLISH_FOLDER must be the full path of a folder, or not set");
+  }
 
   return {
     dataDir,
@@ -55,5 +66,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     updateCopiesDir: join(dataDir, "update-copies"),
     clientDir: resolve(import.meta.dirname, "../../client/dist"),
     insightsDemoMode: demo === "on",
+    publishKeyFile: join(dataDir, "publish-signing-key.pem"),
+    publishFolder,
   };
 }

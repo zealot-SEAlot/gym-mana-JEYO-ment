@@ -35,6 +35,18 @@ describe("readConfig", () => {
     expect(config.gymDbFile).toBe(join(dataDir, "gym.db"));
     expect(config.localOnlyDbFile).toBe(join(dataDir, "local-only.db"));
     expect(config.updateCopiesDir).toBe(join(dataDir, "update-copies"));
+    expect(config.publishKeyFile).toBe(join(dataDir, "publish-signing-key.pem"));
+  });
+
+  it("publishes nothing until a publish folder is set, and refuses a relative one (U17)", () => {
+    expect(readConfig({ JEYOS_DATA_DIR: dataDir }).publishFolder).toBeNull();
+    const publishFolder = join(process.cwd(), "bucket");
+    expect(
+      readConfig({ JEYOS_DATA_DIR: dataDir, JEYOS_PUBLISH_FOLDER: publishFolder }).publishFolder,
+    ).toBe(publishFolder);
+    expect(() => readConfig({ JEYOS_DATA_DIR: dataDir, JEYOS_PUBLISH_FOLDER: "bucket" })).toThrow(
+      "JEYOS_PUBLISH_FOLDER",
+    );
   });
 
   it("keeps insights demo mode off unless it is set to on (R33)", () => {

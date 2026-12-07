@@ -34,3 +34,9 @@ export { walkInSection } from "./reports/walkin-section.ts";
 export { renewalRisks, stockRunouts } from "./insights/history.ts";
 export { type RenewalRisk, renewalRisk, type VisitHistory } from "./insights/renewal-risk.ts";
 export { type ShelfHistory, type StockRunout, stockRunout } from "./insights/stock-runout.ts";
+export {
+  PUBLISHED_OBJECT_KEY,
+  PUBLISHED_SCHEMA_VERSION,
+  PUBLISHED_TABLES,
+  SIGNATURE_BYTES,
+} from "./published/published-copy.ts";

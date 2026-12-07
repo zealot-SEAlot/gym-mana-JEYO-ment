@@ -1,5 +1,6 @@
 // Starts the server on the gym PC: read config, open the database, build the app, serve it over HTTPS.
 import { createApp } from "./app.ts";
+import { folderStore, loadSigningKey, publish } from "./backup/publish.ts";
 import { readConfig } from "./config.ts";
 import { openGymDatabase, openLocalOnlyDatabase } from "./db/client.ts";
 import { createHttpsServer } from "./https.ts";
@@ -24,6 +25,21 @@ const removeOldCopies = () => {
 };
 removeOldCopies();
 setInterval(removeOldCopies, 60 * 60 * 1000);
+
+// The published copy for the owner's view from home, every five minutes once the online extras
+// are set up (KTD13, U17). A failed upload, like the internet being down, is only logged: the
+// hosted service keeps showing the last copy with its "last updated" time (AE9)
+const { publishFolder } = config;
+if (publishFolder !== null) {
+  const signingKey = loadSigningKey(config.publishKeyFile);
+  const publishNow = () => {
+    publish(db, folderStore(publishFolder), signingKey, new Date()).catch((error: unknown) => {
+      console.error("Couldn't publish the copy for the owner's view from home", error);
+    });
+  };
+  publishNow();
+  setInterval(publishNow, 5 * 60 * 1000);
+}
 
 server.listen(config.port, () => {
   console.log(`Jeyo's server listening on https://localhost:${config.port}/`);
