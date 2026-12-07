@@ -461,6 +461,41 @@ button[aria-pressed="true"] {
   }
 }
 
+/* The go-live import check (U21): prints on its own, black on white, with the signature line */
+.import-check table {
+  border-collapse: collapse;
+}
+
+.import-check th,
+.import-check td {
+  padding: 0.25rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.import-check .signature {
+  margin-top: 2rem;
+}
+
+@media print {
+  .import-check,
+  .import-check * {
+    visibility: visible;
+    color: #000000;
+  }
+
+  .import-check {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+  }
+
+  .import-check .no-print {
+    display: none;
+  }
+}
+
 /* The power-cut member list (U13): a plain table that prints on its own, page after page */
 .closing-list table {
   border-collapse: collapse;

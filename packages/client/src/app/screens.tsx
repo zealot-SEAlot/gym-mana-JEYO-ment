@@ -21,6 +21,7 @@ import { SellDayPass } from "../desk/SellDayPass.tsx";
 import { ClosingTimeSetting } from "../owner/ClosingTimeSetting.tsx";
 import { CorrectionsPage } from "../owner/CorrectionsPage.tsx";
 import { DevicesPage } from "../owner/DevicesPage.tsx";
+import { ImportReconciliation } from "../owner/ImportReconciliation.tsx";
 import { InsightsPage } from "../owner/InsightsPage.tsx";
 import { MemberCodesPage } from "../owner/MemberCodesPage.tsx";
 import { PlansPage } from "../owner/PlansPage.tsx";
@@ -106,6 +107,13 @@ export const SCREENS: readonly Screen[] = [
     label: "Add existing member",
     group: "owner",
     element: <RegisterMemberPage existingMember />,
+  },
+  // The go-live import checked against the owner's paper count (U21)
+  {
+    path: "/owner/import-check",
+    label: "Import check",
+    group: "owner",
+    element: <ImportReconciliation />,
   },
   { path: "/owner/devices", label: "Devices", group: "owner", element: <DevicesPage /> },
   // Ringing up sealed items, shakes, and coaching (R22 to R25, F4)
