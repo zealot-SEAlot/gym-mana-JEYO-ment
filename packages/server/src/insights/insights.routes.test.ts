@@ -52,6 +52,9 @@ describe("insights routes", () => {
       db: gym,
       localOnlyDb: localOnly,
       photosDir: "no-photos",
+      dataDir: "no-data",
+      certFile: "no-cert",
+      updateCopiesDir: "no-copies",
       insightsDemo,
     }).listen(0);
     await new Promise((done) => server!.once("listening", done));
