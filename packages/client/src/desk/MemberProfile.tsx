@@ -12,6 +12,7 @@ import { api, ApiError } from "../api.ts";
 import { useSignedIn } from "../auth/signed-in.ts";
 import { errorMessage, fieldErrorsOf, longDate, TextField } from "../forms.tsx";
 import type { Checked, FieldErrors } from "../forms.tsx";
+import { CarryOverExpiry } from "../owner/CarryOverExpiry.tsx";
 import { EraseMember } from "../owner/EraseMember.tsx";
 import { MemberCard } from "../print/MemberCard.tsx";
 import { StatusWord } from "./MemberList.tsx";
@@ -123,6 +124,9 @@ export function MemberProfile() {
       <ConsentForm key={`consent-${String(version)}`} member={member} onSaved={saved} />
       <MemberCard memberId={member.id} name={member.name} version={version} />
       <ReplaceCode member={member} onSaved={saved} />
+      {/* The owner retypes a carried-over date here after voiding a wrong one on Corrections
+          (U21, R44). The server refuses a second one while the first still stands */}
+      {isOwner && <CarryOverExpiry memberId={member.id} name={member.name} />}
       {isOwner && (
         <EraseMember
           memberId={member.id}

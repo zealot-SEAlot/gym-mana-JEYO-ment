@@ -132,12 +132,13 @@ describe("MemberProfile, as staff", () => {
     expect(qr()).toBe("/api/members/2/qr.svg?v=1");
   });
 
-  it("has no erase form", async () => {
+  it("has no erase form and no carried-over date", async () => {
     serve({ "GET /api/members/2": json(200, ANA) });
     show("staff");
     await screen.findByRole("heading", { name: "Ana Cruz" });
 
     expect(screen.queryByRole("heading", { name: "Erase this member" })).toBeNull();
+    expect(screen.queryByLabelText("Last active day")).toBeNull();
   });
 
   it("says when the member isn't on file", async () => {
@@ -163,6 +164,28 @@ describe("MemberProfile, as the owner", () => {
       phone: "09171234567",
       email: "ana@example.com",
     });
+  });
+
+  it("retypes a carried-over date after the wrong one was voided (U21, R44)", async () => {
+    serve({
+      "GET /api/members/2": json(200, ANA),
+      "POST /api/members/2/carried-over-expiry": noContent,
+    });
+    show("owner");
+    await screen.findByRole("heading", { name: "Ana Cruz" });
+
+    fireEvent.change(screen.getByLabelText("Last active day"), {
+      target: { value: "2026-10-30" },
+    });
+    fireEvent.change(screen.getByLabelText("Same date, read back from the paper"), {
+      target: { value: "2026-10-30" },
+    });
+    fireEvent.click(button("Save expiry date"));
+
+    expect(await screen.findByText(/Ana Cruz is active through October 30, 2026/)).toBeDefined();
+    expect(writes()).toEqual([
+      { request: "POST /api/members/2/carried-over-expiry", body: { expiresOn: "2026-10-30" } },
+    ]);
   });
 
   it("erases the member with a reason after confirming (R62)", async () => {
