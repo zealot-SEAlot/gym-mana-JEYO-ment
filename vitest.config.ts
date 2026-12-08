@@ -13,6 +13,7 @@ export default defineConfig({
         "packages/server/src/index.ts",
         "packages/server/src/release/release-command.ts",
         "packages/client/src/main.tsx",
+        "packages/online/src/index.ts",
       ],
       reporter: ["text", "html"],
       thresholds: {

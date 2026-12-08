@@ -1,0 +1,134 @@
+// Fetching the newest published copy (KTD13, U17 step 2). The service downloads it into a private
+// staging file, checks the gym PC's signature, the file's integrity, and its schema version, and
+// only then swaps it in. A copy that fails any check is never served: the previous one keeps
+// serving with a stale notice, so a bad or planted file can't replace good data.
+import { createPublicKey, verify } from "node:crypto";
+import type { KeyObject } from "node:crypto";
+import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { PUBLISHED_OBJECT_KEY, PUBLISHED_SCHEMA_VERSION, SIGNATURE_BYTES } from "@jeyos/domain";
+import Database from "better-sqlite3";
+
+/**
+ * Where the service reads the published copy from. The storage provider isn't chosen yet (plan,
+ * Deferred to Implementation), so this is all the service needs, and folderStore is the
+ * implementation for tests and local development.
+ * TODO(U17, provider): add the bucket implementation once the team picks a provider, with the
+ * host's read-only key for the publish prefix from its secret settings (KTD13, ops/ONLINE-SETUP.md)
+ */
+export interface ObjectStore {
+  /** The object's bytes, or null when there is no such object yet. */
+  get(key: string): Promise<Uint8Array | null>;
+}
+
+/** A folder standing in for the bucket. Each key is a file path under it. */
+export function folderStore(folder: string): ObjectStore {
+  return {
+    get(key) {
+      const file = join(folder, key);
+      return Promise.resolve(existsSync(file) ? readFileSync(file) : null);
+    },
+  };
+}
+
+/** The gym PC's public key, from the one line of base64 the publish job wrote (publish.ts). */
+export function publicKeyFrom(text: string): KeyObject {
+  return createPublicKey({ key: Buffer.from(text.trim(), "base64"), format: "der", type: "spki" });
+}
+
+/** Why the newest file in the store wasn't swapped in. */
+export type RestoreProblem =
+  "unreachable" | "bad_signature" | "damaged" | "newer_schema" | "older_schema";
+
+/** The copy the views read, and why a newer one was refused, for the stale notice. */
+export interface LiveCopy {
+  /** Opened read-only, or null before the first good copy arrives */
+  db: Database.Database | null;
+  problem: RestoreProblem | null;
+}
+
+const LIVE = "published.db";
+const STAGING = "published.staging.db";
+
+// Why the file can't be served, or null when it can. A file that isn't a database at all throws
+// on its first read, which counts as damaged too
+function checkFile(file: string): RestoreProblem | null {
+  let db: Database.Database | undefined;
+  try {
+    db = new Database(file, { readonly: true, fileMustExist: true });
+    if (db.pragma("integrity_check", { simple: true }) !== "ok") {
+      return "damaged";
+    }
+    const version = db.pragma("user_version", { simple: true }) as number;
+    if (version > PUBLISHED_SCHEMA_VERSION) {
+      return "newer_schema";
+    }
+    return version < PUBLISHED_SCHEMA_VERSION ? "older_schema" : null;
+  } catch {
+    return "damaged";
+  } finally {
+    db?.close();
+  }
+}
+
+/**
+ * The copy kept from before a restart, if it still passes the checks, so the owner's view works
+ * at once even while the store can't be reached. Its signature was checked when it arrived.
+ */
+export function openLiveCopy(dataDir: string): LiveCopy {
+  const file = join(dataDir, LIVE);
+  if (!existsSync(file) || checkFile(file) !== null) {
+    return { db: null, problem: null };
+  }
+  return { db: new Database(file, { readonly: true }), problem: null };
+}
+
+/**
+ * Downloads the newest copy and swaps it in when every check passes. Never throws: a refused copy
+ * only sets copy.problem, and the next run tries again.
+ */
+export async function restoreLatest(
+  store: ObjectStore,
+  publicKey: KeyObject,
+  dataDir: string,
+  copy: LiveCopy,
+): Promise<void> {
+  let signed: Uint8Array | null;
+  try {
+    signed = await store.get(PUBLISHED_OBJECT_KEY);
+  } catch {
+    copy.problem = "unreachable";
+    return;
+  }
+  if (signed === null) {
+    // Nothing published yet: the gym PC hasn't been set up for the online extras
+    return;
+  }
+
+  const signature = signed.subarray(0, SIGNATURE_BYTES);
+  const bytes = signed.subarray(SIGNATURE_BYTES);
+  if (signed.length <= SIGNATURE_BYTES || !verify(null, bytes, publicKey, signature)) {
+    copy.problem = "bad_signature";
+    return;
+  }
+
+  // Private to the service: 0o600 lets only its own account read the file
+  const staging = join(dataDir, STAGING);
+  writeFileSync(staging, bytes, { mode: 0o600 });
+  const problem = checkFile(staging);
+  if (problem !== null) {
+    rmSync(staging, { force: true });
+    copy.problem = problem;
+    return;
+  }
+
+  // The swap is synchronous, so no request runs between closing the old copy and opening the new
+  // one. The rename replaces the file in one step, so a crash leaves the old copy or the new one,
+  // never half of either. Closing first lets Windows rename over the file during development
+  copy.db?.close();
+  const live = join(dataDir, LIVE);
+  renameSync(staging, live);
+  copy.db = new Database(live, { readonly: true });
+  copy.problem = null;
+}
