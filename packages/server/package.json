@@ -10,7 +10,8 @@
     "release:before": "node src/release/release-command.ts before",
     "release:upgrade": "node src/release/release-command.ts upgrade",
     "release:confirm": "node src/release/release-command.ts confirm",
-    "release:restore": "node src/release/release-command.ts restore"
+    "release:restore": "node src/release/release-command.ts restore",
+    "backup:finish-restore": "node src/backup/restore-command.ts"
   },
   "dependencies": {
     "@jeyos/domain": "0.0.0",
