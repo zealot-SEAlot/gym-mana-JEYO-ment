@@ -25,6 +25,8 @@ When the backup is set up, the gym PC copies its database to a private online st
 | `replica/` | The database copy, and `replica/photos/` with the photos of members who agreed to the online backup | Read, write, delete current files | Read only | No access |
 | `publish/` | The filtered copy for the owner's view from home (U17) | Read, write, delete current files | No access | Read only |
 
+Once `backup.env` is in the data folder, the gym PC also uploads the published copy to `publish/` every five minutes, right after the heartbeat (`ONLINE-SETUP.md`).
+
 No key may delete old versions or change the bucket's settings. Only the owner's own provider account can, and it is never used on the gym PC.
 
 What never reaches the bucket: the `local-only.db` file and the `photos\local-only` folder. They hold the name, phone, email, and photo of every member who said "no" to the online backup at registration (R8). After a restore, the desk types those members' details again (Part 6).

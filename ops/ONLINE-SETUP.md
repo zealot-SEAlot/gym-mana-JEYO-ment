@@ -42,11 +42,11 @@ Nobody creates an account until the team agrees. Never put a real key in the rep
 | Published copy, signature, and checks | Built and tested |
 | Online service with the owner's sign-in and view | Built and tested |
 | A local folder standing in for the bucket | Built, for trying it out and for tests |
-| Talking to the real bucket | **Not built yet.** Once the provider is chosen, add a bucket version of `ObjectStore` in `packages/server/src/backup/publish.ts` (upload) and `packages/online/src/restore-latest.ts` (download). Most providers speak the S3 API, which needs signed requests: use one small package such as `aws4fetch`, or the provider's own library |
+| Talking to the real bucket | Built for any provider that speaks S3, with no extra package (U16). Not yet tried against a real bucket, since no provider is chosen: do the checks in `BACKUP-RESTORE.md` Part 2 first |
 
 ## Try it on your own PC
 
-You need a test data folder for the gym server, as in the other guides, such as `C:\JeyosTest`. Open two PowerShell windows in the repo folder.
+You need a test data folder for the gym server, as in the other guides, such as `C:\JeyosTest`, with no `backup.env` in it: with one, the copy goes to the real bucket instead of the folder below. Open two PowerShell windows in the repo folder.
 
 1. In the first window, start the gym server with a folder standing in for the bucket:
 
@@ -91,17 +91,21 @@ You need a test data folder for the gym server, as in the other guides, such as 
 
 ## Going live
 
-Do these only after the team has chosen the providers and the bucket version of `ObjectStore` is merged.
+Do these only after the team has chosen the providers.
 
-1. **Bucket.** Create it private, turn on versioning with a 14-day lifecycle rule, and make two keys: the gym PC's key (write `publish/` and `replica/`, no version deletes, no settings changes) and the online service's key (read `publish/` only).
-2. **Gym PC.** Put the gym PC's bucket key in the environment file in the data folder that the services read (U14, U16), never in the repo. Restart the gym service and check that `publish-public-key.txt` appeared in the data folder.
-3. **Host.** Deploy the `packages/online` service with `npm run start --workspace @jeyos/online`, and set these secret settings:
+1. **Bucket.** Set it up as `BACKUP-RESTORE.md` Part 1 says, with its hosted service key (read `publish/` only), and do the checks in its Part 2.
+2. **Gym PC.** Write `backup.env` in the data folder as `BACKUP-RESTORE.md` Part 3 says, never in the repo. Once it is there, the gym PC uploads the published copy to the bucket's `publish/` folder every five minutes, together with the cloud backup, and `JEYOS_PUBLISH_FOLDER` is no longer used. Restart the gym service and check that `publish-public-key.txt` appeared in the data folder.
+3. **Host.** Deploy the `packages/online` service with `npm run start --workspace @jeyos/online`, and set these secret settings. With the bucket settings there, leave `JEYOS_PUBLISH_FOLDER` out:
 
    | Setting | Value |
    |---|---|
    | `JEYOS_ONLINE_DATA_DIR` | The full path of the host's persistent disk |
    | `JEYOS_PUBLISH_PUBLIC_KEY` | The one line in the gym PC's `publish-public-key.txt` |
-   | The online service's bucket key | As the bucket version of `ObjectStore` names it |
+   | `JEYOS_BUCKET_ENDPOINT` | The provider's S3 address, starting with `https://`, with no path |
+   | `JEYOS_BUCKET_REGION` | The provider's region |
+   | `JEYOS_BUCKET_NAME` | The bucket's name |
+   | `JEYOS_BUCKET_KEY_ID` | The **hosted service key**'s ID, never the gym PC's or the restore key |
+   | `JEYOS_BUCKET_SECRET` | The hosted service key's secret |
    | `PORT` | Usually set by the host itself |
 
 4. **Check it.** With the gym PC switched off, the owner opens the address on a phone on mobile data, signs in, and sees the last copy with its time (U17 Verification).
