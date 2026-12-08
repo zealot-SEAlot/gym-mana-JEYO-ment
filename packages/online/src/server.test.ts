@@ -225,7 +225,7 @@ describe("readOnlineConfig", () => {
     const fresh = join(folder, "fresh.db");
     openOnlineDatabase(fresh).close();
     const again = openOnlineDatabase(fresh);
-    expect(again.pragma("user_version", { simple: true })).toBe(2);
+    expect(again.pragma("user_version", { simple: true })).toBe(3);
     again.close();
     rmSync(folder, { recursive: true, force: true });
   });

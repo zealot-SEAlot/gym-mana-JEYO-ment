@@ -1,5 +1,5 @@
 // The hosted service's own database (KTD13, U17 step 5): records that exist only online, such as
-// sessions and sign-in limits now and the reminder send log in U19. It is a separate file from
+// sessions, sign-in limits, and the reminder send log (U19). It is a separate file from
 // the published copy, so swapping in a new copy never touches it.
 import Database from "better-sqlite3";
 
@@ -36,6 +36,18 @@ const STEPS = [
   -- password or a replaced card ends the session. Their door code itself is never stored here:
   -- it lives only in the service's memory for the session (KTD13)
   ALTER TABLE sessions ADD COLUMN member_id INTEGER;
+  `,
+  `
+  -- U19: one row per expiry reminder sent, so none goes out twice. Kept per last active day, so a
+  -- renewal's new date gets reminders of its own. A member the newest copy no longer has, because
+  -- the gym PC erased them, loses their rows at the swap (U8)
+  CREATE TABLE reminder_sends (
+    member_id INTEGER NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('before', 'expired')),
+    expires_on TEXT NOT NULL,
+    sent_at TEXT NOT NULL,
+    PRIMARY KEY (member_id, kind, expires_on)
+  );
   `,
 ];
 

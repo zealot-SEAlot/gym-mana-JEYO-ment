@@ -7,7 +7,7 @@ import { encode } from "uqr";
 
 import { html, page } from "./html.ts";
 import type { Html } from "./html.ts";
-import { gymDate, gymTime, lastUpdated, STALE_NOTICES } from "./owner-views.ts";
+import { gymDate, gymDay, gymTime, lastUpdated, STALE_NOTICES } from "./owner-views.ts";
 import type { LiveCopy } from "./restore-latest.ts";
 
 /**
@@ -32,9 +32,6 @@ export function qrPicture(code: string): Html {
     <path d="${squares.join("")}" fill="#000" />
   </svg>`;
 }
-
-// "2026-12-10", a Manila calendar day, as "Dec 10, 2026"
-const day = (manilaDate: string) => gymDate.format(new Date(`${manilaDate}T00:00:00+08:00`));
 
 function details(db: Database.Database, memberId: number, doorCode: string, now: Date): Html {
   const heartbeatAt = db.prepare<[], string>("SELECT heartbeat_at FROM copy_info").pluck().get()!;
@@ -65,7 +62,7 @@ function details(db: Database.Database, memberId: number, doorCode: string, now:
       ${
         member?.expires_on == null
           ? "Not active. Renew at the desk."
-          : `Your last day is ${day(member.expires_on)}.`
+          : `Your last day is ${gymDay(member.expires_on)}.`
       }
     </p>
     <h2>Your visits</h2>
@@ -92,7 +89,7 @@ function details(db: Database.Database, memberId: number, doorCode: string, now:
             ${coaching.map(
               (session) =>
                 html`<tr>
-                  <td>${day(session.manila_date)}</td>
+                  <td>${gymDay(session.manila_date)}</td>
                   <td>${session.name}</td>
                   <td class="n">${session.quantity}</td>
                 </tr>`,

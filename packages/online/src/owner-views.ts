@@ -17,6 +17,10 @@ export const gymDate = new Intl.DateTimeFormat("en-PH", {
   dateStyle: "medium",
 });
 
+/** "2026-12-10", a Manila calendar day, as "Dec 10, 2026". */
+export const gymDay = (manilaDate: string) =>
+  gymDate.format(new Date(`${manilaDate}T00:00:00+08:00`));
+
 // What the owner reads when the newest copy was refused (restore-latest.ts)
 export const STALE_NOTICES: Record<RestoreProblem, string> = {
   unreachable: "The online storage couldn't be reached, so this may not be the newest copy.",

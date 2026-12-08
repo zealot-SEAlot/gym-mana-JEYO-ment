@@ -12,6 +12,8 @@ import { signedS3Request } from "@jeyos/shared";
 import type { BucketSettings, SigningHashes } from "@jeyos/shared";
 import Database from "better-sqlite3";
 
+import { forgetErasedMembers } from "./reminders/send.ts";
+
 /**
  * Where the service reads the published copy from: the bucket, with the host's key that can read
  * only the publish prefix (KTD13), or a folder for tests and local development. The service only
@@ -180,4 +182,6 @@ export async function restoreLatest(
   renameSync(staging, live);
   copy.db = new Database(live, { readonly: true });
   copy.problem = null;
+  // The new copy leaves out members erased on the gym PC, so their send log goes too (U8, U19)
+  forgetErasedMembers(onlineDb, copy.db);
 }
