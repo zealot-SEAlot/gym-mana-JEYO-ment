@@ -3,7 +3,7 @@
 // as every kind of requester to prove the guard lets in exactly those and no one else.
 // A new route fails this test until someone adds it to EXPECTED, so every access decision is
 // written down here, where a reviewer sees it.
-// U18 adds members as a requester.
+// U18 added members as a requester.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -59,6 +59,10 @@ const EXPECTED: Record<string, Access[]> = {
   "POST /api/members/:id/erasure": ["owner"],
   // Making a member active without a payment is the owner's alone (R4, R44)
   "POST /api/members/:id/carried-over-expiry": ["owner"],
+  // Staff give a member a one-time code at the desk for their online login (R37)
+  "POST /api/member-login/codes": ["owner", "staff"],
+  // Members have no session here; the desk code is the proof, like a tablet's pairing code (KTD3)
+  "POST /api/member-login/password": ["anyone"],
   // Checking the go-live import against the paper is the owner's, like entering the dates (U21)
   "GET /api/members/import-reconciliation": ["owner"],
   // The desk checks the day's takings; the door tablet never sees money (R27, R42)
@@ -132,8 +136,10 @@ const EXPECTED: Record<string, Access[]> = {
 
 // The test database already has the owner as account 1 (test-database.ts); this adds staff as 2
 const ACCOUNT_IDS = { owner: 1, staff: 2 } as const;
-type Requester = keyof typeof ACCOUNT_IDS | "door" | "signedOut";
-const REQUESTERS: Requester[] = ["owner", "staff", "door", "signedOut"];
+// A member is let in only where anyone is: the only one of those for members is setting their
+// password with a desk code (U18). The rest are sign-in, setup, pairing, and the client page
+type Requester = keyof typeof ACCOUNT_IDS | "door" | "member" | "signedOut";
+const REQUESTERS: Requester[] = ["owner", "staff", "door", "member", "signedOut"];
 
 // The answers only the guard gives. Any other answer, even an error, means the guard let it through
 const GUARD_REFUSALS = new Set(["signed_out", "not_allowed"]);
@@ -204,6 +210,10 @@ describe("permission matrix", () => {
           .run();
         headers.Cookie = `__Host-jeyos-device=${token}`;
         headers["X-CSRF-Token"] = csrfToken;
+      } else if (requester === "member") {
+        // A member has no session on the gym PC (KTD3, U18). The most a member's browser could
+        // send is the hosted service's cookie, which means nothing here
+        headers.Cookie = `__Host-jeyos-online=${randomToken()}`;
       } else if (requester !== "signedOut") {
         const { token, csrfToken } = startSession(db, ACCOUNT_IDS[requester], new Date());
         headers.Cookie = `__Host-jeyos-session=${token}`;
