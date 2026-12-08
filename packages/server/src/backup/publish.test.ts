@@ -85,13 +85,16 @@ describe("the publish job (U17)", () => {
       .all();
     // Exactly these: a new table must be added here on purpose, after checking what it exposes
     expect(tables).toEqual([
+      "coaching_sessions",
       "copy_info",
       "expiring_soon",
+      "member_logins",
       "members",
       "owner_account",
       "stock",
       "today_sales",
       "today_totals",
+      "visits",
     ]);
     expect(copy.pragma("user_version", { simple: true })).toBe(PUBLISHED_SCHEMA_VERSION);
     // Only the owner's account, never a staff one
@@ -127,17 +130,18 @@ describe("the publish job (U17)", () => {
       name: "Ana Cruz",
       phone: "09171234567",
     });
-    // No column anywhere could hold a photo or a member's password hash
+    // No column anywhere could hold a photo, and passwords are only the owner's and online logins'
     const columns = copy
-      .prepare<[], string>(
-        "SELECT p.name FROM sqlite_master m, pragma_table_info(m.name) p WHERE m.type = 'table'",
+      .prepare<[], { table: string; column: string }>(
+        "SELECT m.name AS 'table', p.name AS 'column' FROM sqlite_master m, pragma_table_info(m.name) p WHERE m.type = 'table'",
       )
-      .pluck()
       .all();
-    expect(columns.filter((column) => /photo|password/.test(column))).toEqual([
-      "password_hash",
-      "password_hash_method",
-    ]);
+    expect(
+      columns
+        .filter(({ column }) => /photo|password/.test(column))
+        .map(({ table }) => table)
+        .sort(),
+    ).toEqual(["member_logins", "member_logins", "owner_account", "owner_account"]);
     expect(copy.prepare("SELECT count(*) FROM owner_account").pluck().get()).toBe(1);
     // And Ben's details are nowhere in the file's bytes
     expect(bytes.includes("Ben Reyes")).toBe(false);

@@ -10,7 +10,25 @@
  * one whenever PUBLISHED_TABLES changes: the hosted service refuses a file with any other version
  * and keeps serving the copy it has, with a stale notice (U17 step 2).
  */
-export const PUBLISHED_SCHEMA_VERSION = 1;
+export const PUBLISHED_SCHEMA_VERSION = 2;
+
+/**
+ * How a member's door code is locked in the published copy (KTD13, U18). The gym PC works out a
+ * key from the member's password with scrypt and a random salt, which is another method and salt
+ * than the sign-in hash, and locks the code with AES-256-GCM. The hosted service works out the same
+ * key from the password the member types, so only that password opens the code. Shared here so
+ * the two sides can't drift apart; each does its own crypto, since the domain package has no Node.
+ */
+export const DOOR_CODE_WRAP = {
+  // About 32 MB of memory and a tenth of a second per try, so guessing passwords from a stolen
+  // copy is slow. maxmem is Node's limit for one call, raised from its 32 MB default to fit
+  scrypt: { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 },
+  saltBytes: 16,
+  keyBytes: 32,
+  // AES-GCM's nonce and tag. wrapped_code is base64 of the nonce, the tag, then the locked code
+  nonceBytes: 12,
+  tagBytes: 16,
+} as const;
 
 /** Where the gym PC puts the signed copy in the store, under the publish prefix (KTD13). */
 export const PUBLISHED_OBJECT_KEY = "publish/published-copy";
@@ -85,5 +103,29 @@ CREATE TABLE stock (
 CREATE TABLE expiring_soon (
   member_id INTEGER PRIMARY KEY REFERENCES members (id),
   expires_on TEXT NOT NULL
+);
+
+-- Each member's online login (R37, U18), only while their newest answer keeps the online backup
+-- (R8). wrapped_code is their door code locked with a key from their own password (DOOR_CODE_WRAP),
+-- so neither this file nor password_hash shows a working code (KTD13)
+CREATE TABLE member_logins (
+  member_id INTEGER PRIMARY KEY REFERENCES members (id),
+  password_hash TEXT NOT NULL,
+  password_hash_method TEXT NOT NULL CHECK (password_hash_method IN ('argon2id', 'bcrypt')),
+  wrap_salt TEXT NOT NULL,
+  wrapped_code TEXT NOT NULL
+);
+
+-- The visits and coaching sessions of members with an online login, for their own page (R43).
+-- Nobody else's are published: nobody else can sign in to see them
+CREATE TABLE visits (
+  member_id INTEGER NOT NULL REFERENCES member_logins (member_id),
+  checked_in_at TEXT NOT NULL
+);
+CREATE TABLE coaching_sessions (
+  member_id INTEGER NOT NULL REFERENCES member_logins (member_id),
+  manila_date TEXT NOT NULL,
+  name TEXT NOT NULL,
+  quantity INTEGER NOT NULL
 );
 `;

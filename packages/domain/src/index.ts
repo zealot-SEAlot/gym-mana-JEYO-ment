@@ -35,6 +35,7 @@ export { renewalRisks, stockRunouts } from "./insights/history.ts";
 export { type RenewalRisk, renewalRisk, type VisitHistory } from "./insights/renewal-risk.ts";
 export { type ShelfHistory, type StockRunout, stockRunout } from "./insights/stock-runout.ts";
 export {
+  DOOR_CODE_WRAP,
   PUBLISHED_OBJECT_KEY,
   PUBLISHED_SCHEMA_VERSION,
   PUBLISHED_TABLES,

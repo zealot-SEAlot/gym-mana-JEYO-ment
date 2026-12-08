@@ -40,6 +40,7 @@ export {
   type RegisterMember,
   registerMemberSchema,
 } from "./members.ts";
+export { memberAccessCodeSchema, setMemberPasswordSchema } from "./member-login.ts";
 export { ACCOUNT_ROLES, type AccountRole } from "./roles.ts";
 export {
   type BucketSettings,

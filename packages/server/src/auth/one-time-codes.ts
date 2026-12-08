@@ -1,5 +1,5 @@
-// Codes a person reads off paper or a screen and types in once (KTD5): the owner's recovery code
-// and the door tablet's pairing code. Each is random, the same length every time, and stored only
+// Codes a person reads off paper or a screen and types in once (KTD5): the owner's recovery code,
+// the door tablet's pairing code, and a member's access code for their online password (U18). Each is random, the same length every time, and stored only
 // as a hash in one_time_codes.
 import { createHash, randomInt } from "node:crypto";
 
@@ -44,11 +44,19 @@ export function useCode(
   purpose: (typeof ONE_TIME_CODE_PURPOSES)[number],
   typed: string,
   now: Date,
+  // A member access code works only for the member it was given to (U18)
+  memberId?: number,
 ): "used" | "wrong" | "expired" {
   const stored = tx
     .select()
     .from(oneTimeCodes)
-    .where(and(eq(oneTimeCodes.purpose, purpose), eq(oneTimeCodes.codeHash, hashCode(typed))))
+    .where(
+      and(
+        eq(oneTimeCodes.purpose, purpose),
+        eq(oneTimeCodes.codeHash, hashCode(typed)),
+        memberId === undefined ? undefined : eq(oneTimeCodes.memberId, memberId),
+      ),
+    )
     .get();
   if (stored === undefined) {
     return "wrong";

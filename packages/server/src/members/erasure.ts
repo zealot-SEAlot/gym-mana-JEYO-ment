@@ -6,7 +6,9 @@ import {
   auditPersonalValues,
   localAuditPersonalValues,
   memberDetails,
+  memberLogins,
   members,
+  oneTimeCodes,
   rejections,
 } from "@jeyos/domain";
 import { manilaDate } from "@jeyos/shared";
@@ -57,6 +59,9 @@ export function eraseMember(
     // The start of their code, from a scan the door refused while it was still theirs
     gym.update(rejections).set({ scannedValue: null }).where(eq(rejections.memberId, id)).run();
     gym.delete(memberDetails).where(eq(memberDetails.memberId, id)).run();
+    // Their online login and any desk code for it (U18): the next copy has no password for them
+    gym.delete(memberLogins).where(eq(memberLogins.memberId, id)).run();
+    gym.delete(oneTimeCodes).where(eq(oneTimeCodes.memberId, id)).run();
     writeAudit(gym, {
       tableName: "members",
       rowId: id,

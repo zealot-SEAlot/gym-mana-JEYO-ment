@@ -12,11 +12,15 @@ import { dirname, join } from "node:path";
 
 import {
   accounts,
+  checkIns,
+  coachingSessionsOf,
   consents,
   dailyReport,
   expiryDate,
   ledgersOf,
   memberDetails,
+  memberLogins,
+  members,
   PUBLISHED_OBJECT_KEY,
   PUBLISHED_SCHEMA_VERSION,
   PUBLISHED_TABLES,
@@ -24,10 +28,11 @@ import {
 } from "@jeyos/domain";
 import { manilaDate, stockWarning } from "@jeyos/shared";
 import Database from "better-sqlite3";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 
 import { sessionIdleMinutes } from "../auth/sessions.ts";
 import type { GymDatabase } from "../db/client.ts";
+import { wrapDoorCode } from "../members/member-login.ts";
 import { closingTime } from "../reports/reports.service.ts";
 import { readSetting } from "../settings/settings.ts";
 import type { ObjectStore } from "./object-store.ts";
@@ -154,6 +159,44 @@ export function buildPublishedCopy(gym: GymDatabase, now: Date): Buffer {
       const addExpiring = copy.prepare("INSERT INTO expiring_soon VALUES (?, ?)");
       for (const row of report.expiringSoon) {
         addExpiring.run(row.memberId, row.expiresOn);
+      }
+
+      // Member logins (U18): only for a member whose newest answer keeps the online backup, like
+      // their name (R8). Each door code is locked afresh with the member's own key, so a desk
+      // password reset or a replaced card reaches the hosted service with this copy (KTD13)
+      const addLogin = copy.prepare("INSERT INTO member_logins VALUES (?, ?, ?, ?, ?)");
+      const addVisit = copy.prepare("INSERT INTO visits VALUES (?, ?)");
+      const addCoaching = copy.prepare("INSERT INTO coaching_sessions VALUES (?, ?, ?, ?)");
+      const logins = gym
+        .select({ login: memberLogins, code: members.code })
+        .from(memberLogins)
+        .innerJoin(members, eq(members.id, memberLogins.memberId))
+        .where(eq(members.erased, false))
+        .all();
+      for (const { login, code } of logins) {
+        if (backup.get(login.memberId) !== true || code === null) {
+          continue;
+        }
+        const wrapKey = Buffer.from(login.wrapKey, "base64");
+        addLogin.run(
+          login.memberId,
+          login.passwordHash,
+          login.passwordHashMethod,
+          login.wrapSalt,
+          wrapDoorCode(code, login.memberId, wrapKey),
+        );
+        // Their own visits and coaching sessions, for their own page only (R43)
+        for (const visit of gym
+          .select({ occurredAt: checkIns.occurredAt })
+          .from(checkIns)
+          .where(and(eq(checkIns.memberId, login.memberId), eq(checkIns.voided, false)))
+          .orderBy(asc(checkIns.occurredAt))
+          .all()) {
+          addVisit.run(login.memberId, visit.occurredAt);
+        }
+        for (const session of coachingSessionsOf(gym, login.memberId)) {
+          addCoaching.run(login.memberId, session.manilaDate, session.name, session.quantity);
+        }
       }
     });
     return copy.serialize();

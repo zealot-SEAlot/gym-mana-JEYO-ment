@@ -18,6 +18,7 @@ import { errorHandler, HttpError } from "./http/errors.ts";
 import { noStore, securityHeaders } from "./http/security-headers.ts";
 import type { InsightSource } from "./insights/insights.service.ts";
 import { insightsRouter } from "./insights/insights.routes.ts";
+import { memberLoginRouter } from "./members/member-login.ts";
 import { membersRouter } from "./members/members.routes.ts";
 import { renewalsRouter } from "./membership/renewals.routes.ts";
 import { outageRouter } from "./outage/outage.routes.ts";
@@ -80,6 +81,7 @@ export function createApp({
   api.use("/staff", staffRouter(db));
   api.use("/devices", devicesRouter(db));
   api.use("/members", membersRouter(db, localOnlyDb, photosDir));
+  api.use("/member-login", memberLoginRouter(db, localOnlyDb));
   api.use("/payments", paymentsRouter(db));
   api.use("/check-ins", checkInsRouter(db, localOnlyDb, photosDir));
   api.use("/day-passes", dayPassesRouter(db));
