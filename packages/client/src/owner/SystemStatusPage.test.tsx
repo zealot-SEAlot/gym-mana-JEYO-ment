@@ -22,7 +22,7 @@ const FINE = {
     upgraded: true,
     confirmedAt: null,
   },
-  lastReplication: null,
+  backup: { setUp: false, replicatedAt: null, stale: false },
   members: { active: 120, expiring_soon: 8, expired: 45 },
 };
 
@@ -92,6 +92,48 @@ describe("SystemStatusPage (U20)", () => {
     );
     expect(screen.getByText("None yet")).toBeDefined();
     expect(screen.getByText("Can't read the certificate")).toBeDefined();
+  });
+
+  it("shows the last cloud backup upload in gym time, with no warning while it is recent (U16)", async () => {
+    serve({
+      "GET /api/system-status": json(200, {
+        ...FINE,
+        backup: { setUp: true, replicatedAt: "2026-11-30T01:55:00.000Z", stale: false },
+      }),
+    });
+    render(<SystemStatusPage />);
+
+    expect(await screen.findByText(/^Nov 30, 2026, 9:55/)).toBeDefined();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("warns when the cloud backup has not uploaded for a day (U16)", async () => {
+    serve({
+      "GET /api/system-status": json(200, {
+        ...FINE,
+        backup: { setUp: true, replicatedAt: "2026-11-29T01:00:00.000Z", stale: true },
+      }),
+    });
+    render(<SystemStatusPage />);
+
+    const warning = (await screen.findByRole("alert")).textContent;
+    expect(warning).toContain("The cloud backup has not uploaded since Nov 29, 2026, 9:00");
+    expect(warning).toContain("over a day ago. Check the internet and the backup service");
+  });
+
+  it("warns when the cloud backup is set up but has not uploaded anything yet (U16)", async () => {
+    serve({
+      "GET /api/system-status": json(200, {
+        ...FINE,
+        backup: { setUp: true, replicatedAt: null, stale: false },
+      }),
+    });
+    render(<SystemStatusPage />);
+
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "The cloud backup has not uploaded anything yet.",
+    );
+    expect(screen.getByText("No upload yet")).toBeDefined();
   });
 
   it("says when the status can't be loaded, and loads it again on Refresh", async () => {

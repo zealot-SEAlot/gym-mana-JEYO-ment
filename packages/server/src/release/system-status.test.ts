@@ -135,7 +135,8 @@ describe("systemStatus", () => {
       certificateExpiresAt: null,
       dataFolder: { path: "C:\\JeyosData", syncedFolder: null },
       lastUpdateCopy: null,
-      lastReplication: null,
+      // No bucket settings, so no heartbeat yet (U16)
+      backup: { setUp: false, replicatedAt: null, stale: false },
       // A member who was never active counts as expired, as the door treats them (R17)
       members: { active: 1, expiring_soon: 1, expired: 2 },
     });

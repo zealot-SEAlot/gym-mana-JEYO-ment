@@ -1,10 +1,18 @@
 // Starts the server on the gym PC: read config, open the database, build the app, serve it over HTTPS.
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+
 import { createApp } from "./app.ts";
+import { cloudBackupTick, HEARTBEAT_EVERY_MS } from "./backup/heartbeat.ts";
+import { readBucketSettings, s3Store } from "./backup/object-store.ts";
+import { syncPhotos } from "./backup/photo-sync.ts";
 import { folderStore, loadSigningKey, publish } from "./backup/publish.ts";
+import { LITESTREAM_METRICS_URL, replicationCheck } from "./backup/status.ts";
 import { readConfig } from "./config.ts";
 import { openGymDatabase, openLocalOnlyDatabase } from "./db/client.ts";
 import { createHttpsServer } from "./https.ts";
 import { demoDatabase } from "./insights/demo-data.ts";
+import { folderFor } from "./members/photos.ts";
 import { removeExpiredCopies } from "./release/pre-update-copy.ts";
 
 const config = readConfig(process.env);
@@ -39,6 +47,25 @@ if (publishFolder !== null) {
   };
   publishNow();
   setInterval(publishNow, 5 * 60 * 1000);
+}
+
+// Cloud backup (U16, KTD13). The bucket keys live in backup.env in the locked data folder, never
+// in the repo or the service settings. Without the file the gym runs as before, with no backup
+const backupEnvFile = join(config.dataDir, "backup.env");
+if (existsSync(backupEnvFile)) {
+  process.loadEnvFile(backupEnvFile);
+}
+const bucket = readBucketSettings(process.env);
+if (bucket !== null) {
+  const store = s3Store(bucket);
+  const tick = cloudBackupTick(
+    db,
+    replicationCheck(db, async () => (await fetch(LITESTREAM_METRICS_URL)).text()),
+    () => syncPhotos(store, folderFor(config.photosDir, true)),
+    console,
+  );
+  void tick(new Date());
+  setInterval(() => void tick(new Date()), HEARTBEAT_EVERY_MS);
 }
 
 server.listen(config.port, () => {

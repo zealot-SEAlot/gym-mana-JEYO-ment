@@ -25,8 +25,8 @@ interface SystemStatus {
     upgraded: boolean;
     confirmedAt: string | null;
   } | null;
-  // Cloud backup arrives with U16
-  lastReplication: string | null;
+  // The cloud backup (U16): setUp is false until the bucket settings are given to the gym PC
+  backup: { setUp: boolean; replicatedAt: string | null; stale: boolean };
   members: Record<MembershipStatus, number>;
 }
 
@@ -65,6 +65,16 @@ function warningsFor(status: SystemStatus): string[] {
   ) {
     warnings.push(
       `The certificate stops working on ${gymDate.format(new Date(status.certificateExpiresAt))}. Renew it now.`,
+    );
+  }
+  const { backup } = status;
+  if (backup.stale && backup.replicatedAt !== null) {
+    warnings.push(
+      `The cloud backup has not uploaded since ${shown(backup.replicatedAt)}, over a day ago. Check the internet and the backup service, as ops/BACKUP-RESTORE.md says.`,
+    );
+  } else if (backup.setUp && backup.replicatedAt === null) {
+    warnings.push(
+      "The cloud backup has not uploaded anything yet. If this stays for more than ten minutes, check the backup service, as ops/BACKUP-RESTORE.md says.",
     );
   }
   return warnings;
@@ -139,7 +149,11 @@ export function SystemStatusPage() {
             </dd>
             <dt>Last cloud backup</dt>
             <dd>
-              {status.lastReplication === null ? "Not set up" : shown(status.lastReplication)}
+              {!status.backup.setUp
+                ? "Not set up"
+                : status.backup.replicatedAt === null
+                  ? "No upload yet"
+                  : shown(status.backup.replicatedAt)}
             </dd>
             <dt>Members</dt>
             <dd>

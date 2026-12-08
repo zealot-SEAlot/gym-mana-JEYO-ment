@@ -10,6 +10,7 @@ import express from "express";
 import type { Router } from "express";
 
 import { allow } from "../auth/guard.ts";
+import { backupStatus } from "../backup/status.ts";
 import type { Config } from "../config.ts";
 import type { GymDatabase, LocalOnlyDatabase } from "../db/client.ts";
 import { listMembers } from "../members/members.service.ts";
@@ -85,8 +86,8 @@ export function systemStatus(
             upgraded: lastCopy.after !== undefined,
             confirmedAt: lastCopy.confirmedAt ?? null,
           },
-    // Cloud backup arrives with U16; until then there is no replication to report
-    lastReplication: null,
+    // The cloud backup's last upload, and whether it is a day old (U16)
+    backup: backupStatus(gym, now),
     members,
   };
 }
