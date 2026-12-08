@@ -108,7 +108,8 @@ describe("member logins on the gym PC (U18)", () => {
       updateCopiesDir: "no-copies",
     }).listen(0);
     await new Promise((done) => server.once("listening", done));
-    baseUrl = `http://localhost:${(server.address() as AddressInfo).port}`;
+    // The desk device comes from 127.0.0.1; otherAddress below is a second device, from ::1
+    baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     const session = startSession(gym, 2, new Date());
     staff = { Cookie: `__Host-jeyos-session=${session.token}`, "X-CSRF-Token": session.csrfToken };
   });
@@ -127,6 +128,8 @@ describe("member logins on the gym PC (U18)", () => {
       body: JSON.stringify(body),
     });
   }
+
+  const otherAddress = () => `http://[::1]:${(server.address() as AddressInfo).port}`;
 
   async function codeFor(memberId: number): Promise<string> {
     const response = await call("/member-login/codes", { memberId }, staff);
@@ -192,9 +195,28 @@ describe("member logins on the gym PC (U18)", () => {
       expect((await setPassword(memberId, "WRONG-CODE")).status).toBe(401);
     }
     // Each number had only one try, but this device has had ten
-    const limited = await setPassword(ana, await codeFor(ana));
-
+    const code = await codeFor(ana);
+    const limited = await setPassword(ana, code);
     expect(limited.status).toBe(429);
+
+    // Another device at the gym isn't held up: there is no gym-wide limit to fill
+    const otherDevice = await fetch(`${otherAddress()}/api/member-login/password`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...staff },
+      body: JSON.stringify({ memberId: ana, code, password: PASSWORD }),
+    });
+    expect(otherDevice.status).toBe(204);
+  });
+
+  it("doesn't count a right code, and doesn't give a guessing device its tries back", async () => {
+    for (let memberId = 100; memberId < 109; memberId += 1) {
+      expect((await setPassword(memberId, "WRONG-CODE")).status).toBe(401);
+    }
+    // Nine wrong; a right code goes through and leaves the nine counted
+    expect((await setPassword(ana, await codeFor(ana))).status).toBe(204);
+    expect((await setPassword(109, "WRONG-CODE")).status).toBe(401);
+
+    expect((await setPassword(110, "WRONG-CODE")).status).toBe(429);
   });
 
   it("gives no code to a member who declined the online backup, and says why (R8)", async () => {

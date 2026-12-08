@@ -16,12 +16,11 @@ export interface Limit {
 const GUESSES: Limit = { maxTries: 5, windowMs: 15 * 60_000 };
 
 /**
- * Uses up one try for key, like "sign-in:lee", and returns 0 to go ahead, or the seconds to wait.
- * The try is counted before the password is checked, not after: checking takes a moment, and
- * ten guesses sent at once would otherwise all pass before the first failure was saved.
- * Call clearTries after a correct answer, so only wrong answers stay counted.
+ * The seconds key must still wait, or 0 to go ahead, without using up a try. Only for an answer
+ * checked at once with no waiting, like a code's SHA-256 lookup: the caller then counts a wrong
+ * answer with takeTry before anything else can run (member-login.ts).
  */
-export function takeTry(db: GymDatabase, key: string, now: Date, limit = GUESSES): number {
+export function secondsToWait(db: GymDatabase, key: string, now: Date, limit = GUESSES): number {
   // Forget windows that have ended: every key's after the longest window, and this key's after
   // its own. This also stops made-up sign-in names from piling up rows
   const cutoff = (windowMs: number) => new Date(now.getTime() - windowMs).toISOString();
@@ -36,6 +35,20 @@ export function takeTry(db: GymDatabase, key: string, now: Date, limit = GUESSES
   if (row !== undefined && row.failedAttempts >= limit.maxTries) {
     const windowEnds = Date.parse(row.windowStartedAt) + limit.windowMs;
     return Math.ceil((windowEnds - now.getTime()) / 1000);
+  }
+  return 0;
+}
+
+/**
+ * Uses up one try for key, like "sign-in:lee", and returns 0 to go ahead, or the seconds to wait.
+ * The try is counted before the password is checked, not after: checking takes a moment, and
+ * ten guesses sent at once would otherwise all pass before the first failure was saved.
+ * Call clearTries after a correct answer, so only wrong answers stay counted.
+ */
+export function takeTry(db: GymDatabase, key: string, now: Date, limit = GUESSES): number {
+  const wait = secondsToWait(db, key, now, limit);
+  if (wait > 0) {
+    return wait;
   }
 
   // The first try starts the window; later ones add to it without moving it

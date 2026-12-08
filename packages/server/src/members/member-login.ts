@@ -21,7 +21,7 @@ import type { z } from "zod";
 import { allow } from "../auth/guard.ts";
 import { newCode, useCode } from "../auth/one-time-codes.ts";
 import { hashPassword } from "../auth/passwords.ts";
-import { clearTries, takeTry } from "../auth/rate-limit.ts";
+import { clearTries, secondsToWait, takeTry } from "../auth/rate-limit.ts";
 import type { Limit } from "../auth/rate-limit.ts";
 import type { GymDatabase, LocalOnlyDatabase } from "../db/client.ts";
 import { HttpError } from "../http/errors.ts";
@@ -33,11 +33,10 @@ import { findDetails } from "./members.service.ts";
 export const ACCESS_CODE_MINUTES = 30;
 
 // Wrong desk codes allowed in 15 minutes for one member, as for every code (KTD5), and from one
-// device and from all devices together. Those two are higher, since one desk device serves every
-// member, and a member typing a 20-letter code makes the odd slip
+// device. The device's is higher, since one desk device serves every member, and a member typing
+// a 20-letter code makes the odd slip
 const PER_MEMBER = { maxTries: 5, windowMs: 15 * 60_000 };
 const PER_DEVICE = { maxTries: 10, windowMs: 15 * 60_000 };
-const WHOLE_GYM_PC = { maxTries: 20, windowMs: 15 * 60_000 };
 
 /**
  * The key for one member's door code, from their password and salt. 64 bytes: the first 32 lock
@@ -145,18 +144,19 @@ export function memberLoginRouter(gym: GymDatabase, localOnly: LocalOnlyDatabase
     validateBody(setMemberPasswordSchema),
     async (request, response) => {
       const { memberId, code, password } = request.body as z.infer<typeof setMemberPasswordSchema>;
-      // Wrong codes are counted three ways (KTD5): for this member, for the device sending them,
-      // and for the whole gym PC. The caller picks the member number, so only the last two stop
-      // someone trying one guess on each of many members. The address is the connection's own,
-      // never a forwarded header (KTD5)
+      // The main defence is the code itself: 20 letters from 29, about 97 bits, which nobody
+      // guesses. The limits only slow a pest down. Wrong codes count for this member and for the
+      // device sending them, since the caller picks the member number. There is no gym-wide
+      // limit: anyone could fill it and lock every member out. The address is the connection's
+      // own, never a forwarded header (KTD5)
       const now = new Date();
+      const memberKey = `code:member-access:${String(memberId)}`;
       const limits: [string, Limit][] = [
-        [`code:member-access:${String(memberId)}`, PER_MEMBER],
+        [memberKey, PER_MEMBER],
         [`code:member-access:ip:${request.socket.remoteAddress ?? "unknown"}`, PER_DEVICE],
-        ["code:member-access:all", WHOLE_GYM_PC],
       ];
       for (const [key, limit] of limits) {
-        const waitSeconds = takeTry(gym, key, now, limit);
+        const waitSeconds = secondsToWait(gym, key, now, limit);
         if (waitSeconds > 0) {
           response.set("Retry-After", String(waitSeconds));
           throw new HttpError(429, "too_many_tries");
@@ -164,24 +164,26 @@ export function memberLoginRouter(gym: GymDatabase, localOnly: LocalOnlyDatabase
       }
 
       // The code is checked and used up first, with a quick SHA-256 lookup, so a wrong code
-      // never costs the slow password hash or scrypt. A right code is spent even if saving below
-      // fails; the member then just gets a new desk code
-      gym.transaction((tx) => {
-        const result = useCode(tx, "member_access", code, now, memberId);
-        if (result === "wrong") {
-          throw new HttpError(401, "wrong_member_code");
-        }
-        if (result === "expired") {
-          throw new HttpError(401, "member_code_expired");
-        }
+      // never costs the slow password hash or scrypt. Nothing waits between the check above and
+      // counting a wrong code below, so guesses sent at once can't slip past the limits. A right
+      // code is spent even if saving below fails; the member then just gets a new desk code
+      const result = gym.transaction((tx) => {
+        const used = useCode(tx, "member_access", code, now, memberId);
         // Asked again: the member may have withdrawn the online backup since the code was given
-        if (findDetails(gym, localOnly, memberId)?.onlineBackup !== true) {
+        if (used === "used" && findDetails(gym, localOnly, memberId)?.onlineBackup !== true) {
           throw new HttpError(409, "no_online_backup");
         }
+        return used;
       });
-      for (const [key] of limits) {
-        clearTries(gym, key);
+      if (result !== "used") {
+        for (const [key, limit] of limits) {
+          takeTry(gym, key, now, limit);
+        }
+        throw new HttpError(401, result === "wrong" ? "wrong_member_code" : "member_code_expired");
       }
+      // Only the member's own count: the device's runs out with its window, so one right code
+      // can't hand a guessing device fresh tries
+      clearTries(gym, memberKey);
 
       const hashed = await hashPassword(password);
       const wrapSalt = randomBytes(DOOR_CODE_WRAP.saltBytes);
