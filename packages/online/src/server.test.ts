@@ -182,8 +182,51 @@ describe("readOnlineConfig", () => {
       publishFolder,
       publicKeyText: "MCowBQYDK2VwAyEA",
       port: 3000,
+      reminders: null,
     });
     expect(readOnlineConfig(env).port).toBe(8080);
+  });
+
+  it("reads the reminders: the stand-in folder, or the email provider over HTTPS (U19)", () => {
+    const outbox = join(process.cwd(), "outbox");
+    expect(readOnlineConfig({ ...env, JEYOS_REMINDER_FOLDER: outbox }).reminders).toEqual({
+      email: null,
+      folder: outbox,
+      daysBefore: 3,
+      everyMinutes: 60,
+    });
+
+    const provider = {
+      ...env,
+      JEYOS_EMAIL_API_URL: "https://email.example.test/send",
+      JEYOS_EMAIL_API_KEY: "not-a-real-key",
+      JEYOS_EMAIL_FROM: "reminders@example.test",
+      JEYOS_REMINDER_DAYS_BEFORE: "5",
+      JEYOS_REMINDER_EVERY_MINUTES: "30",
+    };
+    expect(readOnlineConfig(provider).reminders).toEqual({
+      email: {
+        url: "https://email.example.test/send",
+        key: "not-a-real-key",
+        from: "reminders@example.test",
+      },
+      folder: null,
+      daysBefore: 5,
+      everyMinutes: 30,
+    });
+
+    expect(() => readOnlineConfig({ ...provider, JEYOS_EMAIL_FROM: "" })).toThrow(
+      "or none of them",
+    );
+    expect(() =>
+      readOnlineConfig({ ...provider, JEYOS_EMAIL_API_URL: "http://email.example.test" }),
+    ).toThrow("https://");
+    expect(() => readOnlineConfig({ ...provider, JEYOS_REMINDER_DAYS_BEFORE: "0" })).toThrow(
+      "JEYOS_REMINDER_DAYS_BEFORE",
+    );
+    expect(() => readOnlineConfig({ ...env, JEYOS_REMINDER_FOLDER: "outbox" })).toThrow(
+      "JEYOS_REMINDER_FOLDER",
+    );
   });
 
   it("reads the bucket with the host's key instead of the folder when its settings are there", () => {
