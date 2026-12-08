@@ -94,7 +94,11 @@ The team does this in the release's pull request:
    Get-Service JeyosGym
    ```
 
-3. Once cloud backup is set up (U16), stop its service here too.
+3. If the cloud backup is set up (`BACKUP-RESTORE.md`), stop it too, so it copies nothing while the database changes:
+
+   ```powershell
+   Stop-Service JeyosBackup
+   ```
 4. Go into the **running** release's folder:
 
    ```powershell
@@ -152,20 +156,26 @@ The team does this in the release's pull request:
    Get-Content "C:\JeyosData\logs\server.log" -Tail 20
    ```
 
-5. Sign in as the owner and open **System status**. Check each line with the second student:
+5. If the cloud backup is set up, start it again:
+
+   ```powershell
+   Start-Service JeyosBackup
+   ```
+
+6. Sign in as the owner and open **System status**. Check each line with the second student:
    - **App version** is the new version.
    - There is no red warning.
    - **Members** shows the same totals you wrote down in Part 1.
    - **Last update copy** shows tonight's time and says the update passed.
-6. Open **Daily report** for today. Its totals match the report printed at closing.
-7. Have the door tablet scan the owner's test card. The result appears on the door tablet and in the **Door feed**.
-8. Confirm the release. From now, the copy is kept for 14 more days:
+7. Open **Daily report** for today. Its totals match the report printed at closing.
+8. Have the door tablet scan the owner's test card. The result appears on the door tablet and in the **Door feed**.
+9. Confirm the release. From now, the copy is kept for 14 more days:
 
    ```powershell
    npm run release:confirm --workspace @jeyos/server
    ```
 
-9. Keep the previous release's folder until the next update. Delete any folder older than that.
+10. Keep the previous release's folder until the next update. Delete any folder older than that.
 
 ## If the upgrade fails
 
@@ -185,7 +195,8 @@ The data is already back the way it was before the update. Only the app needs st
    ```
 
 4. Open **System status**. **App version** shows the running release, and **Members** shows the totals from Part 1.
-5. Do not try the update again until the team has fixed the release.
+5. If the cloud backup is set up, start fresh replication as `BACKUP-RESTORE.md` Part 5 says. The copy put the database back in time, so the backup starts a new folder. It also starts the backup again.
+6. Do not try the update again until the team has fixed the release.
 
 ## Going back after the new release has started
 
@@ -197,6 +208,12 @@ Do this only when the new release has a problem the team cannot fix in time, and
 
    ```powershell
    Stop-Service JeyosGym
+   ```
+
+   If the cloud backup is set up, stop it too:
+
+   ```powershell
+   Stop-Service JeyosBackup
    ```
 
 4. Go into the previous release's folder:
@@ -225,7 +242,7 @@ Do this only when the new release has a problem the team cannot fix in time, and
 
 8. Open **System status**. **App version** shows the previous release.
 9. Type in the printed records as after-outage entries (U13). The daily report marks those days as changed after closing.
-10. Once cloud backup is set up (U16), start fresh replication as `BACKUP-RESTORE.md` says.
+10. If the cloud backup is set up, start fresh replication as `BACKUP-RESTORE.md` Part 5 says. It also starts the backup again.
 
 ## The rollback drill
 

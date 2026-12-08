@@ -14,6 +14,8 @@ test-results/
 .env
 .env.*
 !.env.example
+# The bucket keys: backup.env in the data folder, restore-key.env on the owner's USB drive (U16)
+*.env
 
 # Gym data: never commit (database, photos, backups, certificates)
 # No leading slash, so these match at any depth, including packages/server/data/
