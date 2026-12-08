@@ -1,5 +1,5 @@
 // Members and their consent answers (R8, R9, R53, R62). Built in U4 and U8.
-// Their personal details are in member-details.ts.
+// Their personal details are in member-details.ts, and their online logins in member-logins.ts.
 import { sql } from "drizzle-orm";
 import { check, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 

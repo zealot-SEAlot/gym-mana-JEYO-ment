@@ -4,6 +4,7 @@ export * from "./audit.ts";
 export * from "./backup-state.ts";
 export * from "./checkins.ts";
 export * from "./member-details.ts";
+export * from "./member-logins.ts";
 export * from "./members.ts";
 export * from "./memberships.ts";
 export * from "./payments.ts";

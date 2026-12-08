@@ -14,6 +14,7 @@ import {
   devices,
   doorEvents,
   memberDetails,
+  memberLogins,
   members,
   oneTimeCodes,
   payments,
@@ -79,6 +80,14 @@ describe("database rules", () => {
 
   it("member_details: no foreign key, because the table also lives in the local-only file", () => {
     expect(rules(memberDetails)).toEqual({ uniqueIndexes: [], checks: [], pointsAt: [] });
+  });
+
+  it("member_logins: one per member, with a known hash method", () => {
+    expect(rules(memberLogins)).toEqual({
+      uniqueIndexes: [],
+      checks: ["member_logins_password_hash_method"],
+      pointsAt: ["members"],
+    });
   });
 
   it("consents: storing data is required, and reminders need the online backup", () => {
@@ -290,11 +299,19 @@ describe("database rules", () => {
     });
   });
 
-  it("one_time_codes: stored hashed, unique, and one recovery and one pairing code at a time", () => {
+  it("one_time_codes: stored hashed, unique, one recovery, pairing, and member code at a time", () => {
     expect(rules(oneTimeCodes)).toEqual({
-      uniqueIndexes: ["one_time_codes_one_recovery", "one_time_codes_one_pairing"],
-      checks: ["one_time_codes_purpose", "one_time_codes_code_hash"],
-      pointsAt: [],
+      uniqueIndexes: [
+        "one_time_codes_one_recovery",
+        "one_time_codes_one_pairing",
+        "one_time_codes_one_per_member",
+      ],
+      checks: [
+        "one_time_codes_purpose",
+        "one_time_codes_member_access",
+        "one_time_codes_code_hash",
+      ],
+      pointsAt: ["members"],
     });
     expect(isUnique(oneTimeCodes, "code_hash")).toBe(true);
   });

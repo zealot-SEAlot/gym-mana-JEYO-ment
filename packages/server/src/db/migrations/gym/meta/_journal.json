@@ -43,6 +43,13 @@
       "when": 1796614292177,
       "tag": "0005_backup_state",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796734954424,
+      "tag": "0006_member_logins",
+      "breakpoints": true
     }
   ]
 }

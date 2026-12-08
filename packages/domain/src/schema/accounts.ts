@@ -6,6 +6,8 @@ import { ACCOUNT_ROLES } from "@jeyos/shared";
 import { sql } from "drizzle-orm";
 import { check, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
+import { members } from "./members.ts";
+
 // KTD5: argon2id normally, bcrypt only if the argon2 native install fails
 export const PASSWORD_HASH_METHODS = ["argon2id", "bcrypt"] as const;
 
@@ -81,8 +83,9 @@ export const rateLimits = sqliteTable(
 );
 
 // recovery: the owner's printed code (R49). pairing: the code the owner shows to pair the door
-// tablet (R51). U18 adds member access codes, with its own migration
-export const ONE_TIME_CODE_PURPOSES = ["recovery", "pairing"] as const;
+// tablet (R51). member_access: the code staff give a member at the desk to set their online
+// password (R37, U18)
+export const ONE_TIME_CODE_PURPOSES = ["recovery", "pairing", "member_access"] as const;
 
 // Random codes a person types in once (KTD5). Only the SHA-256 hash is stored, and a used code's
 // row is deleted, so a second try finds nothing. Wrong guesses are counted in rate_limits, since a
@@ -96,6 +99,9 @@ export const oneTimeCodes = sqliteTable(
     createdAt: text("created_at").notNull(),
     // Every code has an expiry (KTD5), as UTC text
     expiresAt: text("expires_at").notNull(),
+    // The member a member_access code is for, and empty for the other purposes. members.ts imports
+    // this file through record-columns.ts; the arrow is read only later, so the loop is harmless
+    memberId: integer("member_id").references(() => members.id),
   },
   (table) => [
     // The owner has one recovery code at a time: a new one replaces the old (R49)
@@ -107,7 +113,16 @@ export const oneTimeCodes = sqliteTable(
     uniqueIndex("one_time_codes_one_pairing")
       .on(table.purpose)
       .where(sql`purpose = 'pairing'`),
-    check("one_time_codes_purpose", sql`purpose IN ('recovery', 'pairing')`),
+    // One member access code per member: a new one replaces the old (U18)
+    uniqueIndex("one_time_codes_one_per_member")
+      .on(table.memberId)
+      .where(sql`purpose = 'member_access'`),
+    check("one_time_codes_purpose", sql`purpose IN ('recovery', 'pairing', 'member_access')`),
+    // Exactly the member access codes name a member
+    check(
+      "one_time_codes_member_access",
+      sql`(purpose = 'member_access') = (member_id IS NOT NULL)`,
+    ),
     check("one_time_codes_code_hash", sql`length(code_hash) = 64`),
   ],
 );

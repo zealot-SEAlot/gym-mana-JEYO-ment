@@ -14,6 +14,7 @@ import { readMigrationFiles } from "drizzle-orm/migrator";
 import { getTableConfig, SQLiteTable } from "drizzle-orm/sqlite-core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { previousRelease } from "../release/test-migrations.ts";
 import { openDatabase } from "./client.ts";
 
 const GYM_MIGRATIONS = fileURLToPath(new URL("./migrations/gym", import.meta.url));
@@ -163,6 +164,25 @@ describe("migrations", () => {
       addPayment(db, "ab12", true);
       db.exec("UPDATE payments SET voided = 1 WHERE reference_number = 'AB 12'");
       expect(() => addPayment(db, "ab12")).not.toThrow();
+    });
+
+    it("keeps the codes on file when U18 rebuilds one_time_codes, and ties member codes to a member", () => {
+      // The gym PC as the previous release left it, with the owner's recovery code on file
+      const db = migrated("gym.db", previousRelease(folder).gym);
+      db.exec(
+        `INSERT INTO one_time_codes (purpose, code_hash, created_at, expires_at) VALUES ('recovery', '${"a".repeat(64)}', '2026-11-23T02:00:00.000Z', '2027-11-23T02:00:00.000Z')`,
+      );
+      migrate(drizzle({ client: db }), { migrationsFolder: GYM_MIGRATIONS });
+
+      expect(db.prepare("SELECT purpose, member_id FROM one_time_codes").all()).toEqual([
+        { purpose: "recovery", member_id: null },
+      ]);
+      // A member access code must name its member, and no other code may
+      expect(() =>
+        db.exec(
+          `INSERT INTO one_time_codes (purpose, code_hash, created_at, expires_at) VALUES ('member_access', '${"b".repeat(64)}', '2026-11-23T02:00:00.000Z', '2026-11-23T02:30:00.000Z')`,
+        ),
+      ).toThrow("CHECK constraint failed: one_time_codes_member_access");
     });
   });
 
