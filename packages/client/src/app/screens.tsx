@@ -18,6 +18,7 @@ import { RegisterMemberPage } from "../desk/RegisterMemberPage.tsx";
 import { RenewPage } from "../desk/RenewPage.tsx";
 import { SalePage } from "../desk/SalePage.tsx";
 import { SellDayPass } from "../desk/SellDayPass.tsx";
+import { SetMemberPassword } from "../desk/SetMemberPassword.tsx";
 import { ClosingTimeSetting } from "../owner/ClosingTimeSetting.tsx";
 import { CorrectionsPage } from "../owner/CorrectionsPage.tsx";
 import { DevicesPage } from "../owner/DevicesPage.tsx";
@@ -87,6 +88,14 @@ export const SCREENS: readonly Screen[] = [
     label: "Member",
     group: "desk",
     element: <MemberProfile />,
+    inMenu: false,
+  },
+  // The member chooses their online password with the desk's code, opened from their page (R37)
+  {
+    path: "/desk/members/:id/online-password",
+    label: "Online password",
+    group: "desk",
+    element: <SetMemberPassword />,
     inMenu: false,
   },
   {
