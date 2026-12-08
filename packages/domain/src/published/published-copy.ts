@@ -10,7 +10,7 @@
  * one whenever PUBLISHED_TABLES changes: the hosted service refuses a file with any other version
  * and keeps serving the copy it has, with a stale notice (U17 step 2).
  */
-export const PUBLISHED_SCHEMA_VERSION = 2;
+export const PUBLISHED_SCHEMA_VERSION = 3;
 
 /**
  * How a member's door code is locked in the published copy (KTD13, U18). The gym PC works out a
@@ -59,13 +59,15 @@ CREATE TABLE owner_account (
 );
 
 -- Every member who isn't erased, with the expiry date replayed on the gym PC (KTD8). Name, phone,
--- and email are empty for a member who declined the online backup (R8)
+-- and email are empty for a member who declined the online backup (R8). reminders is 1 when the
+-- member's newest answer says yes to expiry reminders, which needs the online backup too (U19)
 CREATE TABLE members (
   id INTEGER PRIMARY KEY,
   name TEXT,
   phone TEXT,
   email TEXT,
-  expires_on TEXT
+  expires_on TEXT,
+  reminders INTEGER NOT NULL CHECK (reminders IN (0, 1))
 );
 
 -- The day's totals from the daily report (U11), worked out on the gym PC

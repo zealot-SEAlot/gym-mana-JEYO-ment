@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GymDatabase, LocalOnlyDatabase } from "../db/client.ts";
 import { openTestDatabase } from "../db/test-database.ts";
 import { eraseMember } from "../members/erasure.ts";
+import { changeConsents } from "../members/member-edits.ts";
 import { listMembers, registerMember } from "../members/members.service.ts";
 import { carryOverExpiry, renewMember } from "../membership/ledger.ts";
 import { normalEntry } from "../payments/entry-context.ts";
@@ -33,7 +34,13 @@ describe("the publish job (U17)", () => {
   let ana: number;
   let ben: number;
 
-  const register = (name: string, phone: string, onlineBackup: boolean) =>
+  const register = (
+    name: string,
+    phone: string,
+    onlineBackup: boolean,
+    reminders = false,
+    at = manila("2026-11-01T08:00:00"),
+  ) =>
     registerMember(
       gym,
       localOnly,
@@ -44,10 +51,10 @@ describe("the publish job (U17)", () => {
         consentTextVersion: CONSENT_TEXT.version,
         storeOnGymPc: true,
         onlineBackup,
-        reminders: false,
+        reminders,
       }),
       OWNER,
-      manila("2026-11-01T08:00:00"),
+      at,
     ).id;
 
   beforeEach(() => {
@@ -125,6 +132,7 @@ describe("the publish job (U17)", () => {
       phone: null,
       email: null,
       expires_on: "2027-01-07",
+      reminders: 0,
     });
     expect(copy.prepare("SELECT name, phone FROM members WHERE id = ?").get(ana)).toEqual({
       name: "Ana Cruz",
@@ -147,6 +155,35 @@ describe("the publish job (U17)", () => {
     expect(bytes.includes("Ben Reyes")).toBe(false);
     expect(bytes.includes("09998887777")).toBe(false);
     copy.close();
+  });
+
+  it("publishes each member's newest answer to expiry reminders (R8, U19)", () => {
+    const cora = register("Cora Lim", "09170000001", true, true, manila(`${DAY}T08:30:00`));
+    const reminders = () => {
+      const copy = open(buildPublishedCopy(gym, manila(`${DAY}T16:10:00`)));
+      const rows = copy.prepare("SELECT id, reminders FROM members ORDER BY id").all();
+      copy.close();
+      return rows;
+    };
+    expect(reminders()).toEqual([
+      { id: ana, reminders: 0 },
+      { id: ben, reminders: 0 },
+      { id: cora, reminders: 1 },
+    ]);
+
+    // Cora withdraws the online backup, which takes the reminders with it
+    const photosDir = mkdtempSync(join(tmpdir(), "jeyos-photos-"));
+    changeConsents(
+      gym,
+      localOnly,
+      photosDir,
+      cora,
+      { consentTextVersion: CONSENT_TEXT.version, onlineBackup: false, reminders: false },
+      OWNER,
+      manila(`${DAY}T09:00:00`),
+    );
+    rmSync(photosDir, { recursive: true, force: true });
+    expect(reminders()).toContainEqual({ id: cora, reminders: 0 });
   });
 
   it("leaves an erased member out of the next copy (R62, U8)", () => {

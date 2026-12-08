@@ -67,15 +67,22 @@ export function publicKeyText(privateKey: KeyObject): string {
   return createPublicKey(privateKey).export({ type: "spki", format: "der" }).toString("base64");
 }
 
-// Each member's newest online-backup answer (R8). Oldest first, so the newest is the last set
-function onlineBackupAnswers(gym: GymDatabase): Map<number, boolean> {
-  const answers = new Map<number, boolean>();
-  for (const { memberId, onlineBackup } of gym
-    .select({ memberId: consents.memberId, onlineBackup: consents.onlineBackup })
+// Each member's newest online-backup and reminders answers (R8). Oldest first, so the newest is
+// the last set
+function newestAnswers(
+  gym: GymDatabase,
+): Map<number, { onlineBackup: boolean; reminders: boolean }> {
+  const answers = new Map<number, { onlineBackup: boolean; reminders: boolean }>();
+  for (const { memberId, ...answer } of gym
+    .select({
+      memberId: consents.memberId,
+      onlineBackup: consents.onlineBackup,
+      reminders: consents.reminders,
+    })
     .from(consents)
     .orderBy(asc(consents.id))
     .all()) {
-    answers.set(memberId, onlineBackup);
+    answers.set(memberId, answer);
   }
   return answers;
 }
@@ -106,7 +113,7 @@ export function buildPublishedCopy(gym: GymDatabase, now: Date): Buffer {
       }
 
       // Erased members have no ledger (ledgersOf), so they never reach the copy (R62)
-      const backup = onlineBackupAnswers(gym);
+      const answers = newestAnswers(gym);
       const details = new Map(
         gym
           .select()
@@ -114,16 +121,19 @@ export function buildPublishedCopy(gym: GymDatabase, now: Date): Buffer {
           .all()
           .map((row) => [row.memberId, row]),
       );
-      const addMember = copy.prepare("INSERT INTO members VALUES (?, ?, ?, ?, ?)");
+      const addMember = copy.prepare("INSERT INTO members VALUES (?, ?, ?, ?, ?, ?)");
       for (const [id, ledger] of ledgersOf(gym, { asOf: today })) {
         // Only a member whose newest answer is yes, even if a row was left behind (U8)
-        const shown = backup.get(id) === true ? details.get(id) : undefined;
+        const answer = answers.get(id);
+        const shown = answer?.onlineBackup === true ? details.get(id) : undefined;
         addMember.run(
           id,
           shown?.name ?? null,
           shown?.phone ?? null,
           shown?.email ?? null,
           expiryDate(ledger),
+          // Reminders go out from the online copy, so they need the backup's yes too (R8, U19)
+          shown !== undefined && answer?.reminders === true ? 1 : 0,
         );
       }
 
@@ -174,7 +184,7 @@ export function buildPublishedCopy(gym: GymDatabase, now: Date): Buffer {
         .where(eq(members.erased, false))
         .all();
       for (const { login, code } of logins) {
-        if (backup.get(login.memberId) !== true || code === null) {
+        if (answers.get(login.memberId)?.onlineBackup !== true || code === null) {
           continue;
         }
         const wrapKey = Buffer.from(login.wrapKey, "base64");

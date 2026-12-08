@@ -35,6 +35,16 @@ export interface TestCopy {
   expiring?: { id: number; name: string | null; expiresOn: string }[];
   // Members with an online login (U18), each with their door code locked as the gym PC locks it
   logins?: TestLogin[];
+  // Other members, for the expiry reminders (U19)
+  members?: TestMember[];
+}
+
+export interface TestMember {
+  id: number;
+  email?: string | null;
+  phone?: string | null;
+  expiresOn: string | null;
+  reminders?: boolean;
 }
 
 export interface TestLogin {
@@ -99,7 +109,7 @@ export function buildCopy(values: TestCopy = {}): Buffer {
     );
   }
   for (const member of values.logins ?? []) {
-    db.prepare("INSERT INTO members VALUES (?, ?, NULL, NULL, ?)").run(
+    db.prepare("INSERT INTO members VALUES (?, ?, NULL, NULL, ?, 0)").run(
       member.id,
       member.name,
       member.expiresOn ?? null,
@@ -124,12 +134,21 @@ export function buildCopy(values: TestCopy = {}): Buffer {
     }
   }
   for (const member of values.expiring ?? []) {
-    db.prepare("INSERT INTO members VALUES (?, ?, NULL, NULL, ?)").run(
+    db.prepare("INSERT INTO members VALUES (?, ?, NULL, NULL, ?, 0)").run(
       member.id,
       member.name,
       member.expiresOn,
     );
     db.prepare("INSERT INTO expiring_soon VALUES (?, ?)").run(member.id, member.expiresOn);
+  }
+  for (const member of values.members ?? []) {
+    db.prepare("INSERT INTO members VALUES (?, 'A member', ?, ?, ?, ?)").run(
+      member.id,
+      member.phone ?? null,
+      member.email ?? null,
+      member.expiresOn,
+      member.reminders === false ? 0 : 1,
+    );
   }
   const bytes = db.serialize();
   db.close();
