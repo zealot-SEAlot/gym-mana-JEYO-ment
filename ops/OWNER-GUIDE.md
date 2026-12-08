@@ -40,6 +40,8 @@ Every member with a colored status word: active, expiring soon, or expired.
 1. Open **Members**.
 2. Click a name to open that member's page. There you can fix their phone or email, change their name, replace a lost card, or renew them.
 
+**Online login.** A member who said yes to the online backup can see their door code, expiry, and visits on their own phone. On their page, click **Give an online login code**, then **Let ... set the password now**, and hand them the device to type the code and a password. It works online within five minutes, at the online service's `/member/sign-in` page, with their member number. A member who forgot their password gets a new code the same way. A member who said no to the online backup can't have one, and the page says so.
+
 **Expiring soon** lists members whose membership ends in the next 7 days, so the desk can remind them.
 
 ### Renew

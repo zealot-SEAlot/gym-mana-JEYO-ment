@@ -4,7 +4,7 @@ The owner's view from home lets Jeyo check today's sales, visits, stock, and mem
 
 ## How it works
 
-1. Every five minutes the gym PC builds a small **published copy**: only today's totals, the stock, each member's expiry date, the members expiring soon, and the owner's password hash. Staff accounts, sessions, payment details, and the names and phone numbers of members who said no to the online backup are never in it.
+1. Every five minutes the gym PC builds a small **published copy**: only today's totals, the stock, each member's expiry date, the members expiring soon, and the owner's password hash. For members who set an online password at the desk, it also holds their password hash, their visits and coaching sessions, and their door code **locked** with a key made from their own password, so only they can open it. Staff accounts, sessions, payment details, and the names, phone numbers, and logins of members who said no to the online backup are never in it.
 2. The gym PC **signs** the copy with its own private key and uploads it to a private **bucket** (online file storage), under the `publish/` folder.
 3. A small **online service** on a **host** downloads the copy, checks the signature and that the file is sound, and shows it to the owner after sign-in. The page says when the copy was made, such as "last updated 4:10 PM".
 4. When the gym's internet is down, the online service keeps showing the last copy with its time. The next copy arrives once the internet is back.
@@ -41,6 +41,7 @@ Nobody creates an account until the team agrees. Never put a real key in the rep
 |---|---|
 | Published copy, signature, and checks | Built and tested |
 | Online service with the owner's sign-in and view | Built and tested |
+| Member sign-in and each member's own page (U18) | Built and tested. Members sign in at `/member/sign-in` |
 | A local folder standing in for the bucket | Built, for trying it out and for tests |
 | Talking to the real bucket | Built for any provider that speaks S3, with no extra package (U16). Not yet tried against a real bucket, since no provider is chosen: do the checks in `BACKUP-RESTORE.md` Part 2 first |
 
@@ -88,6 +89,7 @@ You need a test data folder for the gym server, as in the other guides, such as 
 
 3. Open `http://localhost:8080/` and sign in with the owner's gym sign-in name and password. A staff account is refused.
 4. Sell something at the gym server, wait five minutes, and reload: the total changes and "last updated" moves on.
+5. To try a member login: on the gym server, open a member who said yes to the online backup, click **Give an online login code**, then **Let ... set the password now**, and type the code and a password. Wait five minutes, open `http://localhost:8080/member/sign-in`, and sign in with the member number and that password. The page shows only that member's door code, expiry, visits, and coaching sessions.
 
 ## Going live
 
