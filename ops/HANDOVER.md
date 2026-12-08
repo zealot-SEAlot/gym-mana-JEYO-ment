@@ -85,9 +85,31 @@ The gym authority's key (`gym-ca.key`) makes certificates that every gym phone t
 
 ## Part 6. Demo mode off and test data gone
 
-1. Sign in as the owner. If a demo banner shows at the top of any screen, turn demo mode off on the insights screen. If there is no demo mode, write "none": ____
-2. Open **Members**. For each test member the team made (names like "Test" or a student's name who is not a real member), open them and fill in **Erase this member** at the bottom of their page with the reason "Test member made by the team". ____
-3. Open **System status** and check the member totals match the real members only. ____
+Demo mode shows sample history on the **Insights** screen for class presentations. It is a setting the app reads when it starts, so it is turned off on the gym PC, not on a screen. The sample history lives only in memory, so there is no demo data to delete.
+
+1. On the gym PC, open PowerShell as administrator: click **Start**, type `PowerShell`, right-click **Windows PowerShell**, and choose **Run as administrator**.
+2. Show the app's settings:
+
+   ```powershell
+   & "C:\Program Files\nssm\nssm.exe" get JeyosGym AppEnvironmentExtra
+   ```
+
+3. If the list has a line other than `JEYOS_DATA_DIR` and `JEYOS_INSIGHTS_DEMO`, stop and ask the release lead before going on.
+4. Set the data folder again with demo mode off. Change `C:\JeyosData` if step 2 showed another folder:
+
+   ```powershell
+   & "C:\Program Files\nssm\nssm.exe" set JeyosGym AppEnvironmentExtra "JEYOS_DATA_DIR=C:\JeyosData" "JEYOS_INSIGHTS_DEMO=off"
+   ```
+
+5. Restart the app:
+
+   ```powershell
+   Restart-Service JeyosGym
+   ```
+
+6. Sign in as the owner and open **Insights**. Check that no "Demo mode" banner shows at the top and the screen does not say the numbers come from sample history. ____
+7. Open **Members**. For each test member the team made (names like "Test" or a student's name who is not a real member), open them and fill in **Erase this member** at the bottom of their page with the reason "Test member made by the team". ____
+8. Open **System status** and check the member totals match the real members only. ____
 
 ## Part 7. The certificate renewal date
 
