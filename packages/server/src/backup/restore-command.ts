@@ -4,10 +4,12 @@
 // The file is the owner's restore key from the USB drive. It downloads the photos and gives
 // members who declined the online backup a placeholder to re-enter at the desk.
 // An entry file: it only starts the program, so the coverage exclude list names it.
+import { readBucketSettings } from "@jeyos/shared";
+
 import { readConfig } from "../config.ts";
 import { openGymDatabase, openLocalOnlyDatabase } from "../db/client.ts";
 import { folderFor } from "../members/photos.ts";
-import { readBucketSettings, s3Store } from "./object-store.ts";
+import { s3Store } from "./object-store.ts";
 import { restorePhotos } from "./photo-sync.ts";
 import { markDetailsToReenter, REENTER_NAME } from "./restore.ts";
 

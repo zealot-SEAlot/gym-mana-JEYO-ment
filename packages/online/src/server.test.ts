@@ -134,11 +134,26 @@ describe("readOnlineConfig", () => {
   it("reads the folders, the gym PC's public key, and the host's port", () => {
     expect(readOnlineConfig({ ...env, PORT: "3000" })).toEqual({
       dataDir,
+      bucket: null,
       publishFolder,
       publicKeyText: "MCowBQYDK2VwAyEA",
       port: 3000,
     });
     expect(readOnlineConfig(env).port).toBe(8080);
+  });
+
+  it("reads the bucket with the host's key instead of the folder when its settings are there", () => {
+    const config = readOnlineConfig({
+      ...env,
+      JEYOS_PUBLISH_FOLDER: undefined,
+      JEYOS_BUCKET_ENDPOINT: "https://s3.example.test",
+      JEYOS_BUCKET_REGION: "auto",
+      JEYOS_BUCKET_NAME: "jeyos-backup",
+      JEYOS_BUCKET_KEY_ID: "hosted",
+      JEYOS_BUCKET_SECRET: "not-a-real-secret",
+    });
+    expect(config.publishFolder).toBeNull();
+    expect(config.bucket).toMatchObject({ bucket: "jeyos-backup", keyId: "hosted" });
   });
 
   it("refuses to start on a missing or wrong value", () => {

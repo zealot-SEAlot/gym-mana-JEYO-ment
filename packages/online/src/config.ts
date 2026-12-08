@@ -2,13 +2,18 @@
 // secret settings (KTD13). Nothing secret is ever in a committed file (ops/ONLINE-SETUP.md).
 import { isAbsolute } from "node:path";
 
+import { readBucketSettings } from "@jeyos/shared";
+import type { BucketSettings } from "@jeyos/shared";
+
 export interface OnlineConfig {
   /** The host's persistent disk: the service's own database and the live published copy */
   dataDir: string;
   /** The gym PC's public key, one line of base64 from publish-public-key.txt */
   publicKeyText: string;
-  /** The folder standing in for the bucket's publish prefix, until the bucket adapter exists */
-  publishFolder: string;
+  /** The bucket, with the host's key that reads only the publish prefix, or null without one */
+  bucket: BucketSettings | null;
+  /** The folder standing in for the bucket, for trying it out; null when the bucket is set */
+  publishFolder: string | null;
   port: number;
 }
 
@@ -30,10 +35,13 @@ export function readOnlineConfig(env: Record<string, string | undefined>): Onlin
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error("PORT must be a whole number from 1 to 65535");
   }
+  // The bucket when its settings are there; otherwise the stand-in folder must be
+  const bucket = readBucketSettings(env);
   return {
     dataDir: absolute("JEYOS_ONLINE_DATA_DIR"),
     publicKeyText,
-    publishFolder: absolute("JEYOS_PUBLISH_FOLDER"),
+    bucket,
+    publishFolder: bucket === null ? absolute("JEYOS_PUBLISH_FOLDER") : null,
     port,
   };
 }

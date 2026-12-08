@@ -7,7 +7,7 @@
 // members who declined the online backup can't reach it even by mistake (R8).
 import { createPrivateKey, createPublicKey, generateKeyPairSync, sign } from "node:crypto";
 import type { KeyObject } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import {
@@ -30,32 +30,7 @@ import { sessionIdleMinutes } from "../auth/sessions.ts";
 import type { GymDatabase } from "../db/client.ts";
 import { closingTime } from "../reports/reports.service.ts";
 import { readSetting } from "../settings/settings.ts";
-
-/**
- * Where the published copy goes. The storage provider isn't chosen yet (plan, Deferred to
- * Implementation), so the job only needs this one method. folderStore below is the local
- * implementation for tests and local development.
- * TODO(U17, provider): add the bucket implementation once the team picks a provider. Most speak
- * the S3 API, which needs signed requests: use one small package such as aws4fetch, or the
- * provider's own SDK, and read its keys from the data folder's environment file (KTD13)
- */
-export interface ObjectStore {
-  put(key: string, bytes: Uint8Array): Promise<void>;
-}
-
-/** A folder standing in for the bucket. Each key is a file path under it. */
-export function folderStore(folder: string): ObjectStore {
-  return {
-    put(key, bytes) {
-      const file = join(folder, key);
-      mkdirSync(dirname(file), { recursive: true });
-      // Written next to it and renamed over it, so a reader never sees half a file
-      writeFileSync(`${file}.partial`, bytes);
-      renameSync(`${file}.partial`, file);
-      return Promise.resolve();
-    },
-  };
-}
+import type { ObjectStore } from "./object-store.ts";
 
 /**
  * The gym PC's signing key, made the first time it is needed (KTD13). The private key stays in
@@ -192,10 +167,13 @@ export function signCopy(bytes: Buffer, privateKey: KeyObject): Buffer {
   return Buffer.concat([sign(null, bytes, privateKey), bytes]);
 }
 
-/** Builds, signs, and uploads one copy. A failed upload throws, and the next run tries again. */
+/**
+ * Builds, signs, and uploads one copy to the bucket's publish/ folder, or to a folder standing in
+ * for it (object-store.ts). A failed upload throws, and the next run tries again.
+ */
 export async function publish(
   gym: GymDatabase,
-  store: ObjectStore,
+  store: Pick<ObjectStore, "put">,
   privateKey: KeyObject,
   now: Date,
 ): Promise<void> {

@@ -2,20 +2,20 @@
 // staging file, checks the gym PC's signature, the file's integrity, and its schema version, and
 // only then swaps it in. A copy that fails any check is never served: the previous one keeps
 // serving with a stale notice, so a bad or planted file can't replace good data.
-import { createPublicKey, verify } from "node:crypto";
+import { createHash, createHmac, createPublicKey, verify } from "node:crypto";
 import type { KeyObject } from "node:crypto";
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { PUBLISHED_OBJECT_KEY, PUBLISHED_SCHEMA_VERSION, SIGNATURE_BYTES } from "@jeyos/domain";
+import { signedS3Request } from "@jeyos/shared";
+import type { BucketSettings, SigningHashes } from "@jeyos/shared";
 import Database from "better-sqlite3";
 
 /**
- * Where the service reads the published copy from. The storage provider isn't chosen yet (plan,
- * Deferred to Implementation), so this is all the service needs, and folderStore is the
- * implementation for tests and local development.
- * TODO(U17, provider): add the bucket implementation once the team picks a provider, with the
- * host's read-only key for the publish prefix from its secret settings (KTD13, ops/ONLINE-SETUP.md)
+ * Where the service reads the published copy from: the bucket, with the host's key that can read
+ * only the publish prefix (KTD13), or a folder for tests and local development. The service only
+ * ever reads, so this is the one method it needs; the gym PC's store is in the server package.
  */
 export interface ObjectStore {
   /** The object's bytes, or null when there is no such object yet. */
@@ -28,6 +28,28 @@ export function folderStore(folder: string): ObjectStore {
     get(key) {
       const file = join(folder, key);
       return Promise.resolve(existsSync(file) ? readFileSync(file) : null);
+    },
+  };
+}
+
+const nodeHashes: SigningHashes = {
+  sha256Hex: (data) => createHash("sha256").update(data).digest("hex"),
+  hmacSha256: (key, data) => createHmac("sha256", key).update(data).digest(),
+};
+
+/** The S3-compatible bucket, read with signed requests from @jeyos/shared and no extra package. */
+export function s3Store(settings: BucketSettings): ObjectStore {
+  return {
+    async get(key) {
+      const request = signedS3Request(settings, { method: "GET", key }, new Date(), nodeHashes);
+      const response = await fetch(request.url, { headers: request.headers });
+      if (response.status === 404) {
+        return null;
+      }
+      if (!response.ok) {
+        throw new Error(`The bucket refused GET ${key}: ${String(response.status)}`);
+      }
+      return new Uint8Array(await response.arrayBuffer());
     },
   };
 }

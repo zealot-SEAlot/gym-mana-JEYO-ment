@@ -1,12 +1,14 @@
-// The bucket stand-in, the bucket settings, and the S3 request signing (U16). The real bucket is
-// checked by hand with the steps in ops/BACKUP-RESTORE.md, since no provider is chosen yet.
+// The bucket stand-in, the bucket settings, and the S3 request signing in @jeyos/shared (U16),
+// tested here with Node's hashing, which shared can't import. The real bucket is checked by hand
+// with the steps in ops/BACKUP-RESTORE.md, since no provider is chosen yet.
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { readBucketSettings, signatureV4, signedS3Request } from "@jeyos/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { folderStore, readBucketSettings, s3Store, signatureV4 } from "./object-store.ts";
+import { folderStore, nodeHashes, s3Store } from "./object-store.ts";
 import type { ObjectStore } from "./object-store.ts";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -79,13 +81,37 @@ describe("readBucketSettings", () => {
   it("stops the server when only some are set, naming the missing ones", () => {
     expect(() =>
       readBucketSettings({ ...FULL, JEYOS_BUCKET_SECRET: undefined, JEYOS_BUCKET_REGION: "" }),
-    ).toThrow("backup.env is missing JEYOS_BUCKET_REGION, JEYOS_BUCKET_SECRET");
+    ).toThrow("The bucket settings are missing JEYOS_BUCKET_REGION, JEYOS_BUCKET_SECRET");
   });
 
-  it("refuses an endpoint without HTTPS, since every request carries the key's signature", () => {
-    expect(() =>
-      readBucketSettings({ ...FULL, JEYOS_BUCKET_ENDPOINT: "http://s3.example.test" }),
-    ).toThrow("must start with https://");
+  it("refuses an endpoint without HTTPS, or with a path after the host", () => {
+    for (const endpoint of ["http://s3.example.test", "https://s3.example.test/jeyos"]) {
+      expect(() => readBucketSettings({ ...FULL, JEYOS_BUCKET_ENDPOINT: endpoint })).toThrow(
+        "JEYOS_BUCKET_ENDPOINT must be https://",
+      );
+    }
+  });
+});
+
+describe("signedS3Request", () => {
+  it("builds a path-style address with the query, signed for the given time", () => {
+    const request = signedS3Request(
+      {
+        endpoint: "https://s3.example.test/",
+        region: "auto",
+        bucket: "jeyos-backup",
+        keyId: "gym-pc",
+        secret: "not-a-real-secret",
+      },
+      { method: "GET", key: "", query: [["prefix", "replica/photos/"]] },
+      new Date("2026-12-08T01:02:03.456Z"),
+      nodeHashes,
+    );
+    expect(request.url).toBe("https://s3.example.test/jeyos-backup/?prefix=replica%2Fphotos%2F");
+    expect(request.headers["x-amz-date"]).toBe("20261208T010203Z");
+    expect(request.headers["authorization"]).toMatch(
+      /^AWS4-HMAC-SHA256 Credential=gym-pc\/20261208\/auto\/s3\/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=[0-9a-f]{64}$/,
+    );
   });
 });
 
@@ -104,7 +130,8 @@ describe("signatureV4", () => {
     const header = signatureV4(
       {
         method: "GET",
-        url: new URL("https://examplebucket.s3.amazonaws.com/test.txt"),
+        path: "/test.txt",
+        query: [],
         headers: {
           host: "examplebucket.s3.amazonaws.com",
           range: "bytes=0-9",
@@ -113,6 +140,7 @@ describe("signatureV4", () => {
         },
       },
       AWS_EXAMPLE,
+      nodeHashes,
     );
     expect(header).toContain(
       "Credential=EXAMPLE-KEY-ID/20130524/us-east-1/s3/aws4_request, SignedHeaders=host;range;x-amz-content-sha256;x-amz-date,",
@@ -126,7 +154,8 @@ describe("signatureV4", () => {
     const header = signatureV4(
       {
         method: "PUT",
-        url: new URL("https://examplebucket.s3.amazonaws.com/test%24file.text"),
+        path: "/test%24file.text",
+        query: [],
         headers: {
           date: "Fri, 24 May 2013 00:00:00 GMT",
           host: "examplebucket.s3.amazonaws.com",
@@ -137,6 +166,7 @@ describe("signatureV4", () => {
         },
       },
       AWS_EXAMPLE,
+      nodeHashes,
     );
     expect(signature(header)).toBe(
       "98ad721746da40c64f1a55b78f14c238d841ea1380cd77a1b5971af0ece108bd",
@@ -147,7 +177,11 @@ describe("signatureV4", () => {
     const header = signatureV4(
       {
         method: "GET",
-        url: new URL("https://examplebucket.s3.amazonaws.com/?prefix=J&max-keys=2"),
+        path: "/",
+        query: [
+          ["prefix", "J"],
+          ["max-keys", "2"],
+        ],
         headers: {
           host: "examplebucket.s3.amazonaws.com",
           "x-amz-content-sha256": EMPTY,
@@ -155,6 +189,7 @@ describe("signatureV4", () => {
         },
       },
       AWS_EXAMPLE,
+      nodeHashes,
     );
     expect(signature(header)).toBe(
       "34b48302e7b5fa45bde8084f4b7868a86f0a534bc59db6670ed5711ef69dc6f7",
@@ -174,7 +209,7 @@ describe("s3Store", () => {
   const calls = () =>
     fetchMock.mock.calls.map(([url, init]) => ({
       method: init?.method,
-      url: (url as URL).href,
+      url: url as string,
       signed: String((init?.headers as Record<string, string>)["authorization"]).startsWith(
         "AWS4-HMAC-SHA256 Credential=gym-pc/",
       ),

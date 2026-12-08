@@ -5,10 +5,16 @@ import { join } from "node:path";
 
 import { PUBLISHED_OBJECT_KEY, PUBLISHED_SCHEMA_VERSION } from "@jeyos/domain";
 import type Database from "better-sqlite3";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { openOnlineDatabase } from "./online-db.ts";
-import { folderStore, openLiveCopy, publicKeyFrom, restoreLatest } from "./restore-latest.ts";
+import {
+  folderStore,
+  openLiveCopy,
+  publicKeyFrom,
+  restoreLatest,
+  s3Store,
+} from "./restore-latest.ts";
 import type { LiveCopy, ObjectStore } from "./restore-latest.ts";
 import { buildCopy, putCopy, testKeys } from "./test-copy.ts";
 
@@ -208,5 +214,48 @@ describe("restoreLatest (U17 step 2)", () => {
     expect(records()).toEqual(before);
     // The only thing a swap writes there is the newest heartbeat it accepted
     expect(onlineDb.prepare("SELECT heartbeat_at FROM accepted_copy").pluck().get()).toBe(AT_605);
+  });
+});
+
+describe("s3Store (U16 and U17: the host reads the publish prefix)", () => {
+  const fetchMock = vi.fn<typeof fetch>();
+  const store = s3Store({
+    endpoint: "https://s3.example.test",
+    region: "auto",
+    bucket: "jeyos-backup",
+    keyId: "hosted",
+    secret: "not-a-real-secret",
+  });
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.stubGlobal("fetch", fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("downloads the copy with a signed request, and says when there is none yet", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("signed copy"));
+    fetchMock.mockResolvedValueOnce(new Response("<Error/>", { status: 404 }));
+
+    const bytes = await store.get(PUBLISHED_OBJECT_KEY);
+    expect(bytes === null ? null : new TextDecoder().decode(bytes)).toBe("signed copy");
+    expect(await store.get(PUBLISHED_OBJECT_KEY)).toBeNull();
+
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe(`https://s3.example.test/jeyos-backup/${PUBLISHED_OBJECT_KEY}`);
+    expect((init?.headers as Record<string, string>)["authorization"]).toMatch(
+      /^AWS4-HMAC-SHA256 Credential=hosted\//,
+    );
+  });
+
+  it("fails when the bucket refuses, so the last good copy keeps serving", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("<Error/>", { status: 403 }));
+
+    await expect(store.get(PUBLISHED_OBJECT_KEY)).rejects.toThrow(
+      "The bucket refused GET publish/published-copy: 403",
+    );
   });
 });

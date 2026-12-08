@@ -18,13 +18,8 @@ import { addPlan } from "../plans/plans.service.ts";
 import { addProduct } from "../sales/products.service.ts";
 import { recordSale } from "../sales/sales.service.ts";
 import { recordRestock } from "../stock/restock.service.ts";
-import {
-  buildPublishedCopy,
-  folderStore,
-  loadSigningKey,
-  publicKeyFile,
-  publish,
-} from "./publish.ts";
+import { folderStore } from "./object-store.ts";
+import { buildPublishedCopy, loadSigningKey, publicKeyFile, publish } from "./publish.ts";
 
 const OWNER = { accountId: 1, role: "owner", displayName: "Jeyo" } as const;
 const manila = (dayAndTime: string) => new Date(`${dayAndTime}+08:00`);

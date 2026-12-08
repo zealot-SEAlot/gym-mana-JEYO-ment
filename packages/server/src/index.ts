@@ -2,11 +2,13 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
+import { readBucketSettings } from "@jeyos/shared";
+
 import { createApp } from "./app.ts";
 import { cloudBackupTick, HEARTBEAT_EVERY_MS } from "./backup/heartbeat.ts";
-import { readBucketSettings, s3Store } from "./backup/object-store.ts";
+import { folderStore, s3Store } from "./backup/object-store.ts";
 import { syncPhotos } from "./backup/photo-sync.ts";
-import { folderStore, loadSigningKey, publish } from "./backup/publish.ts";
+import { loadSigningKey, publish } from "./backup/publish.ts";
 import { LITESTREAM_METRICS_URL, replicationCheck } from "./backup/status.ts";
 import { readConfig } from "./config.ts";
 import { openGymDatabase, openLocalOnlyDatabase } from "./db/client.ts";
@@ -34,38 +36,44 @@ const removeOldCopies = () => {
 removeOldCopies();
 setInterval(removeOldCopies, 60 * 60 * 1000);
 
-// The published copy for the owner's view from home, every five minutes once the online extras
-// are set up (KTD13, U17). A failed upload, like the internet being down, is only logged: the
-// hosted service keeps showing the last copy with its "last updated" time (AE9)
-const { publishFolder } = config;
-if (publishFolder !== null) {
-  const signingKey = loadSigningKey(config.publishKeyFile);
-  const publishNow = () => {
-    publish(db, folderStore(publishFolder), signingKey, new Date()).catch((error: unknown) => {
-      console.error("Couldn't publish the copy for the owner's view from home", error);
-    });
-  };
-  publishNow();
-  setInterval(publishNow, 5 * 60 * 1000);
-}
-
-// Cloud backup (U16, KTD13). The bucket keys live in backup.env in the locked data folder, never
-// in the repo or the service settings. Without the file the gym runs as before, with no backup
+// The online extras (KTD13). The bucket keys live in backup.env in the locked data folder, never
+// in the repo or the service settings. Without the file the gym runs as before
 const backupEnvFile = join(config.dataDir, "backup.env");
 if (existsSync(backupEnvFile)) {
   process.loadEnvFile(backupEnvFile);
 }
 const bucket = readBucketSettings(process.env);
-if (bucket !== null) {
-  const store = s3Store(bucket);
-  const tick = cloudBackupTick(
-    db,
-    replicationCheck(db, async () => (await fetch(LITESTREAM_METRICS_URL)).text()),
-    () => syncPhotos(store, folderFor(config.photosDir, true)),
-    console,
-  );
-  void tick(new Date());
-  setInterval(() => void tick(new Date()), HEARTBEAT_EVERY_MS);
+const bucketStore = bucket === null ? null : s3Store(bucket);
+// Cloud backup (U16): the heartbeat, Litestream's upload check, and the photo mirror
+const backupStep =
+  bucketStore === null
+    ? null
+    : cloudBackupTick(
+        db,
+        replicationCheck(db, async () => (await fetch(LITESTREAM_METRICS_URL)).text()),
+        () => syncPhotos(bucketStore, folderFor(config.photosDir, true)),
+        console,
+      );
+// The published copy for the owner's view from home (U17) goes to the bucket's publish/ folder,
+// or, for trying it out without a bucket, to JEYOS_PUBLISH_FOLDER
+const publishStore =
+  bucketStore ?? (config.publishFolder === null ? null : folderStore(config.publishFolder));
+const signingKey = publishStore === null ? null : loadSigningKey(config.publishKeyFile);
+
+// Every five minutes, the heartbeat first, so the published copy carries the same time. A failed
+// upload, like the internet being down, is only logged: the hosted service keeps showing the last
+// copy with its "last updated" time (AE9), and the next run tries again
+const everyFiveMinutes = async (now: Date) => {
+  await backupStep?.(now);
+  if (publishStore !== null && signingKey !== null) {
+    await publish(db, publishStore, signingKey, now).catch((error: unknown) => {
+      console.error("Couldn't publish the copy for the owner's view from home", error);
+    });
+  }
+};
+if (backupStep !== null || publishStore !== null) {
+  void everyFiveMinutes(new Date());
+  setInterval(() => void everyFiveMinutes(new Date()), HEARTBEAT_EVERY_MS);
 }
 
 server.listen(config.port, () => {

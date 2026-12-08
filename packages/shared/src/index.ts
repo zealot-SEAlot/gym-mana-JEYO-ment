@@ -41,6 +41,13 @@ export {
   registerMemberSchema,
 } from "./members.ts";
 export { ACCOUNT_ROLES, type AccountRole } from "./roles.ts";
+export {
+  type BucketSettings,
+  readBucketSettings,
+  signatureV4,
+  signedS3Request,
+  type SigningHashes,
+} from "./s3.ts";
 export { formatCentavos, pesosToCentavos } from "./money.ts";
 export {
   closingTimeSchema,

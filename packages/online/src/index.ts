@@ -4,7 +4,13 @@ import { join } from "node:path";
 
 import { readOnlineConfig } from "./config.ts";
 import { openOnlineDatabase } from "./online-db.ts";
-import { folderStore, openLiveCopy, publicKeyFrom, restoreLatest } from "./restore-latest.ts";
+import {
+  folderStore,
+  openLiveCopy,
+  publicKeyFrom,
+  restoreLatest,
+  s3Store,
+} from "./restore-latest.ts";
 import { createOnlineApp } from "./server.ts";
 
 const config = readOnlineConfig(process.env);
@@ -13,7 +19,7 @@ const copy = openLiveCopy(config.dataDir);
 const publicKey = publicKeyFrom(config.publicKeyText);
 // ponytail: downloads the whole copy every five minutes even when it hasn't changed; compare the
 // object's ETag first if the provider charges for the traffic
-const store = folderStore(config.publishFolder);
+const store = config.bucket === null ? folderStore(config.publishFolder!) : s3Store(config.bucket);
 const refresh = () => restoreLatest(store, publicKey, config.dataDir, copy, onlineDb);
 
 await refresh();

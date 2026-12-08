@@ -23,8 +23,9 @@ export type Config = {
   /** The key that signs each published copy for the owner's view from home (KTD13, U17) */
   publishKeyFile: string;
   /**
-   * The folder standing in for the bucket's publish prefix, or null when the online extras
-   * aren't set up, so nothing is published (U17, ops/ONLINE-SETUP.md)
+   * The folder standing in for the bucket's publish prefix, for trying the owner's view from
+   * home without a bucket. Used only when backup.env has no bucket; null publishes nothing then
+   * (U16, U17, ops/ONLINE-SETUP.md)
    */
   publishFolder: string | null;
 };
