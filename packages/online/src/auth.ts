@@ -419,8 +419,10 @@ export function authRouter(db: Database.Database, copy: LiveCopy, doorCodes: Doo
       return;
     }
 
-    // Five wrong passwords per member number in 15 minutes (KTD5)
-    const limitKey = `member-sign-in:${typedNumber}`;
+    // Five wrong passwords per member number in 15 minutes (KTD5). Counted on the number itself,
+    // so 7, 07, and 007 share one count, and anything that isn't a number shares another
+    const memberId = /^\d{1,9}$/.test(typedNumber) ? Number(typedNumber) : null;
+    const limitKey = `member-sign-in:${memberId === null ? "invalid" : String(memberId)}`;
     const waitSeconds = takeTry(db, limitKey, new Date());
     if (waitSeconds > 0) {
       response.set("Retry-After", String(waitSeconds));
@@ -429,9 +431,7 @@ export function authRouter(db: Database.Database, copy: LiveCopy, doorCodes: Doo
         .send(memberSignInPage("Too many wrong tries. Wait 15 minutes, then try again."));
       return;
     }
-    const login = /^\d{1,9}$/.test(typedNumber)
-      ? memberLoginIn(copy, Number(typedNumber))
-      : undefined;
+    const login = memberId === null ? undefined : memberLoginIn(copy, memberId);
     // A number with no login is checked against the owner's hash instead, so it takes as long
     // as a wrong password and can't reveal which members have a login
     const correct = await verifyPassword(

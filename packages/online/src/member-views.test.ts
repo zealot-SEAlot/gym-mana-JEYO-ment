@@ -173,6 +173,19 @@ describe("members online (U18)", () => {
     expect(Number(limited.headers.get("Retry-After"))).toBeGreaterThan(0);
   });
 
+  it("counts 8, 08, and 008 as one member, so leading zeros give no fresh tries", async () => {
+    for (const memberNumber of ["8", "08", "008", "08", "008"]) {
+      expect((await signIn(memberNumber, "a wrong long password")).status).toBe(401);
+    }
+
+    expect((await signIn("0008", ana.password)).status).toBe(429);
+    // Anything that isn't a number shares one count of its own
+    for (const memberNumber of ["x", "y", "8a", "-8", "z"]) {
+      expect((await signIn(memberNumber, ana.password)).status).toBe(401);
+    }
+    expect((await signIn("w", ana.password)).status).toBe(429);
+  });
+
   it("keeps the door code out of the service's own database, which holds only the member's number", async () => {
     await signedIn(ana);
 
