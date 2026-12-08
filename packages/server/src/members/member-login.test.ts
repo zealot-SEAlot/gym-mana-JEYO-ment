@@ -11,7 +11,7 @@ import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createApp } from "../app.ts";
-import { verifyPassword } from "../auth/passwords.ts";
+import { hashPassword, verifyPassword } from "../auth/passwords.ts";
 import { startSession } from "../auth/sessions.ts";
 import { buildPublishedCopy } from "../backup/publish.ts";
 import { checkInAtDesk } from "../checkins/checkin.service.ts";
@@ -25,6 +25,12 @@ import { eraseMember } from "./erasure.ts";
 import { ACCESS_CODE_MINUTES, wrapKeyFrom } from "./member-login.ts";
 import { changeConsents, replaceCode } from "./member-edits.ts";
 import { findMember, registerMember } from "./members.service.ts";
+
+// The real hashing, watched, so a test can see that a wrong code never reaches it
+vi.mock("../auth/passwords.ts", async (original) => {
+  const real = await original<typeof import("../auth/passwords.ts")>();
+  return { ...real, hashPassword: vi.fn(real.hashPassword) };
+});
 
 const OWNER = { accountId: 1, role: "owner", displayName: "Jeyo" } as const;
 const PASSWORD = "ana's long password";
@@ -169,6 +175,26 @@ describe("member logins on the gym PC (U18)", () => {
     const limited = await setPassword(ana, code);
     expect(limited.status).toBe(429);
     expect(Number(limited.headers.get("Retry-After"))).toBeGreaterThan(0);
+  });
+
+  it("checks the code before the slow password hash, so a wrong code costs the gym PC nothing", async () => {
+    vi.mocked(hashPassword).mockClear();
+
+    expect((await setPassword(ana, "WRONG-CODE")).status).toBe(401);
+    expect(hashPassword).not.toHaveBeenCalled();
+
+    expect((await setPassword(ana, await codeFor(ana))).status).toBe(204);
+    expect(hashPassword).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses one device's wrong codes spread over many member numbers after ten", async () => {
+    for (let memberId = 100; memberId < 110; memberId += 1) {
+      expect((await setPassword(memberId, "WRONG-CODE")).status).toBe(401);
+    }
+    // Each number had only one try, but this device has had ten
+    const limited = await setPassword(ana, await codeFor(ana));
+
+    expect(limited.status).toBe(429);
   });
 
   it("gives no code to a member who declined the online backup, and says why (R8)", async () => {

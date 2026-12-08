@@ -22,6 +22,7 @@ import { allow } from "../auth/guard.ts";
 import { newCode, useCode } from "../auth/one-time-codes.ts";
 import { hashPassword } from "../auth/passwords.ts";
 import { clearTries, takeTry } from "../auth/rate-limit.ts";
+import type { Limit } from "../auth/rate-limit.ts";
 import type { GymDatabase, LocalOnlyDatabase } from "../db/client.ts";
 import { HttpError } from "../http/errors.ts";
 import { validateBody } from "../http/validate.ts";
@@ -30,6 +31,13 @@ import { findDetails } from "./members.service.ts";
 // Long enough for the member to sit at the desk device and choose a password; short enough that
 // a code left on the screen soon stops working (KTD5: every code expires)
 export const ACCESS_CODE_MINUTES = 30;
+
+// Wrong desk codes allowed in 15 minutes for one member, as for every code (KTD5), and from one
+// device and from all devices together. Those two are higher, since one desk device serves every
+// member, and a member typing a 20-letter code makes the odd slip
+const PER_MEMBER = { maxTries: 5, windowMs: 15 * 60_000 };
+const PER_DEVICE = { maxTries: 10, windowMs: 15 * 60_000 };
+const WHOLE_GYM_PC = { maxTries: 20, windowMs: 15 * 60_000 };
 
 /**
  * The key for one member's door code, from their password and salt. 64 bytes: the first 32 lock
@@ -137,20 +145,27 @@ export function memberLoginRouter(gym: GymDatabase, localOnly: LocalOnlyDatabase
     validateBody(setMemberPasswordSchema),
     async (request, response) => {
       const { memberId, code, password } = request.body as z.infer<typeof setMemberPasswordSchema>;
-      // Five wrong codes per member in 15 minutes (KTD5)
-      const limitKey = `code:member-access:${String(memberId)}`;
-      const waitSeconds = takeTry(gym, limitKey, new Date());
-      if (waitSeconds > 0) {
-        response.set("Retry-After", String(waitSeconds));
-        throw new HttpError(429, "too_many_tries");
+      // Wrong codes are counted three ways (KTD5): for this member, for the device sending them,
+      // and for the whole gym PC. The caller picks the member number, so only the last two stop
+      // someone trying one guess on each of many members. The address is the connection's own,
+      // never a forwarded header (KTD5)
+      const now = new Date();
+      const limits: [string, Limit][] = [
+        [`code:member-access:${String(memberId)}`, PER_MEMBER],
+        [`code:member-access:ip:${request.socket.remoteAddress ?? "unknown"}`, PER_DEVICE],
+        ["code:member-access:all", WHOLE_GYM_PC],
+      ];
+      for (const [key, limit] of limits) {
+        const waitSeconds = takeTry(gym, key, now, limit);
+        if (waitSeconds > 0) {
+          response.set("Retry-After", String(waitSeconds));
+          throw new HttpError(429, "too_many_tries");
+        }
       }
 
-      // Worked out before the code is checked, so the check and the change sit in one
-      // transaction with no waiting inside it, as in the owner's recovery (setup.ts)
-      const hashed = await hashPassword(password);
-      const wrapSalt = randomBytes(DOOR_CODE_WRAP.saltBytes);
-      const wrapKey = await wrapKeyFrom(password, wrapSalt);
-      const now = new Date();
+      // The code is checked and used up first, with a quick SHA-256 lookup, so a wrong code
+      // never costs the slow password hash or scrypt. A right code is spent even if saving below
+      // fails; the member then just gets a new desk code
       gym.transaction((tx) => {
         const result = useCode(tx, "member_access", code, now, memberId);
         if (result === "wrong") {
@@ -163,18 +178,25 @@ export function memberLoginRouter(gym: GymDatabase, localOnly: LocalOnlyDatabase
         if (findDetails(gym, localOnly, memberId)?.onlineBackup !== true) {
           throw new HttpError(409, "no_online_backup");
         }
-        const login = {
-          ...hashed,
-          wrapSalt: wrapSalt.toString("base64"),
-          wrapKey: wrapKey.toString("base64"),
-          setAt: now.toISOString(),
-        };
-        tx.insert(memberLogins)
-          .values({ memberId, ...login })
-          .onConflictDoUpdate({ target: memberLogins.memberId, set: login })
-          .run();
       });
-      clearTries(gym, limitKey);
+      for (const [key] of limits) {
+        clearTries(gym, key);
+      }
+
+      const hashed = await hashPassword(password);
+      const wrapSalt = randomBytes(DOOR_CODE_WRAP.saltBytes);
+      const wrapKey = await wrapKeyFrom(password, wrapSalt);
+      const login = {
+        ...hashed,
+        wrapSalt: wrapSalt.toString("base64"),
+        wrapKey: wrapKey.toString("base64"),
+        setAt: now.toISOString(),
+      };
+      gym
+        .insert(memberLogins)
+        .values({ memberId, ...login })
+        .onConflictDoUpdate({ target: memberLogins.memberId, set: login })
+        .run();
       response.status(204).end();
     },
   );
