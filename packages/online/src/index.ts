@@ -14,7 +14,7 @@ const publicKey = publicKeyFrom(config.publicKeyText);
 // ponytail: downloads the whole copy every five minutes even when it hasn't changed; compare the
 // object's ETag first if the provider charges for the traffic
 const store = folderStore(config.publishFolder);
-const refresh = () => restoreLatest(store, publicKey, config.dataDir, copy);
+const refresh = () => restoreLatest(store, publicKey, config.dataDir, copy, onlineDb);
 
 await refresh();
 setInterval(() => void refresh(), 5 * 60 * 1000);

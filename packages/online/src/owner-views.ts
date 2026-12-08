@@ -18,6 +18,7 @@ const STALE_NOTICES: Record<RestoreProblem, string> = {
   damaged: "The newest copy was damaged, so it was ignored.",
   newer_schema: "The newest copy needs a newer version of this service, so it was ignored.",
   older_schema: "The newest copy came from an older gym PC release, so it was ignored.",
+  not_newer: "The copy in storage is older than the one shown here, so it was ignored.",
 };
 
 /** "last updated 4:10 PM" on the copy's own day, with the date added on any other day. */

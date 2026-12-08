@@ -114,6 +114,7 @@ Do these only after the team has chosen the providers and the bucket version of 
 | "The newest copy wasn't signed by the gym PC" | The public key in the host's settings doesn't match the gym PC, or someone else wrote to the bucket | Copy `publish-public-key.txt` again. If it already matches, the bucket key may have leaked: replace it |
 | "The newest copy needs a newer version of this service" | The gym PC was updated and its copy has a new layout | Deploy the same release to the host |
 | "The newest copy came from an older gym PC release" | The host was updated before the gym PC | Update the gym PC, or deploy the older release to the host |
+| "The copy in storage is older than the one shown here" | Someone put an old copy back in the bucket, or the gym PC's clock went back | Check the gym PC's clock. If it is right, the bucket key may have leaked: replace it |
 | "The online storage couldn't be reached" | The host can't reach the bucket | Usually passes by itself. If it lasts, check the online service's bucket key |
 | "last updated" is hours old | The gym PC is off or its internet is down | Nothing is lost: the next copy arrives once it is back |
 

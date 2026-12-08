@@ -3,8 +3,8 @@
 // the published copy, so swapping in a new copy never touches it.
 import Database from "better-sqlite3";
 
-// Each step brings the file up one version, kept in PRAGMA user_version. Steps are only ever
-// added at the end, never changed, like the gym PC's migrations (KTD17)
+// Each step brings the file up one version, kept in PRAGMA user_version. Once the service is
+// live, steps are only ever added at the end, never changed, like the gym PC's migrations (KTD17)
 const STEPS = [
   `
   -- One row per signed-in browser. The cookie holds a random token; only its SHA-256 hash is
@@ -22,6 +22,12 @@ const STEPS = [
     key TEXT PRIMARY KEY,
     failed_attempts INTEGER NOT NULL CHECK (failed_attempts > 0),
     window_started_at TEXT NOT NULL
+  );
+  -- The heartbeat of the newest copy ever swapped in. Only a strictly newer copy is accepted, so
+  -- an old copy the gym PC really signed can't be replayed, even after a restart (KTD13)
+  CREATE TABLE accepted_copy (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    heartbeat_at TEXT NOT NULL
   );
   `,
 ];

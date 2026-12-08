@@ -12,6 +12,9 @@ import { folderStore, openLiveCopy, publicKeyFrom, restoreLatest } from "./resto
 import type { LiveCopy, ObjectStore } from "./restore-latest.ts";
 import { buildCopy, putCopy, testKeys } from "./test-copy.ts";
 
+const AT_410 = "2026-12-07T08:10:00.000Z";
+const AT_605 = "2026-12-07T10:05:00.000Z";
+
 describe("restoreLatest (U17 step 2)", () => {
   let folder: string;
   let storeFolder: string;
@@ -19,6 +22,7 @@ describe("restoreLatest (U17 step 2)", () => {
   let keys: ReturnType<typeof testKeys>;
   let store: ObjectStore;
   let copy: LiveCopy;
+  let onlineDb: Database.Database;
 
   beforeEach(() => {
     folder = mkdtempSync(join(tmpdir(), "jeyos-online-"));
@@ -28,14 +32,18 @@ describe("restoreLatest (U17 step 2)", () => {
     keys = testKeys();
     store = folderStore(storeFolder);
     copy = { db: null, problem: null };
+    onlineDb = openOnlineDatabase(join(dataDir, "online.db"));
   });
 
   afterEach(() => {
     copy.db?.close();
+    onlineDb.close();
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const restore = () => restoreLatest(store, keys.publicKey, dataDir, copy);
+  const restore = () => restoreLatest(store, keys.publicKey, dataDir, copy, onlineDb);
+  const publishes = (heartbeatAt: string) =>
+    putCopy(storeFolder, buildCopy({ heartbeatAt }), keys.privateKey);
   const heartbeat = () =>
     copy.db?.prepare<[], string>("SELECT heartbeat_at FROM copy_info").pluck().get();
 
@@ -46,55 +54,92 @@ describe("restoreLatest (U17 step 2)", () => {
   });
 
   it("swaps in a signed copy, opened read-only, and the next one after it", async () => {
-    putCopy(storeFolder, buildCopy({ heartbeatAt: "2026-12-07T08:10:00.000Z" }), keys.privateKey);
+    publishes(AT_410);
     await restore();
-    expect(heartbeat()).toBe("2026-12-07T08:10:00.000Z");
+    expect(heartbeat()).toBe(AT_410);
     expect(copy.problem).toBeNull();
     expect(() => copy.db!.exec("DELETE FROM members")).toThrow(/readonly/);
 
-    putCopy(storeFolder, buildCopy({ heartbeatAt: "2026-12-07T10:05:00.000Z" }), keys.privateKey);
+    publishes(AT_605);
     await restore();
-    expect(heartbeat()).toBe("2026-12-07T10:05:00.000Z");
+    expect(heartbeat()).toBe(AT_605);
     // No staging file is left behind
     expect(existsSync(join(dataDir, "published.staging.db"))).toBe(false);
   });
 
+  it("refuses an older copy the gym PC really signed, so nobody can replay an old password hash or old figures", async () => {
+    // A copy someone kept from 4:10 PM, and the 6:05 PM one the service already shows
+    const old = buildCopy({ heartbeatAt: AT_410, ownerHash: "the old password hash" });
+    publishes(AT_605);
+    await restore();
+
+    putCopy(storeFolder, old, keys.privateKey);
+    await restore();
+
+    expect(copy.problem).toBe("not_newer");
+    expect(heartbeat()).toBe(AT_605);
+    expect(existsSync(join(dataDir, "published.staging.db"))).toBe(false);
+  });
+
+  it("still refuses the older copy after a restart", async () => {
+    publishes(AT_605);
+    await restore();
+    copy.db?.close();
+    onlineDb.close();
+    // The service restarts, and the kept copy is even gone from its disk
+    rmSync(join(dataDir, "published.db"));
+    onlineDb = openOnlineDatabase(join(dataDir, "online.db"));
+    copy = openLiveCopy(dataDir);
+    expect(copy.db).toBeNull();
+
+    publishes(AT_410);
+    await restore();
+
+    expect(copy).toEqual({ db: null, problem: "not_newer" });
+  });
+
+  it("takes the same copy again as nothing new, without a notice", async () => {
+    publishes(AT_410);
+    await restore();
+    const live = copy.db;
+
+    // The gym PC hasn't published since, or its internet is down
+    await restore();
+
+    expect(copy.problem).toBeNull();
+    expect(copy.db).toBe(live);
+    expect(heartbeat()).toBe(AT_410);
+  });
+
   it("keeps serving the previous copy, with a stale notice, when a newer schema version arrives", async () => {
-    putCopy(storeFolder, buildCopy(), keys.privateKey);
+    publishes(AT_410);
     await restore();
     putCopy(
       storeFolder,
-      buildCopy({
-        heartbeatAt: "2026-12-07T10:05:00.000Z",
-        schemaVersion: PUBLISHED_SCHEMA_VERSION + 1,
-      }),
+      buildCopy({ heartbeatAt: AT_605, schemaVersion: PUBLISHED_SCHEMA_VERSION + 1 }),
       keys.privateKey,
     );
 
     await restore();
 
     expect(copy.problem).toBe("newer_schema");
-    expect(heartbeat()).toBe("2026-12-07T08:10:00.000Z");
+    expect(heartbeat()).toBe(AT_410);
 
     // An older one is refused too: the service reads only its own version
-    putCopy(storeFolder, buildCopy({ schemaVersion: 0 }), keys.privateKey);
+    putCopy(storeFolder, buildCopy({ heartbeatAt: AT_605, schemaVersion: 0 }), keys.privateKey);
     await restore();
     expect(copy.problem).toBe("older_schema");
   });
 
   it("refuses a copy not signed by the gym PC's key, so a stolen bucket key can't plant one (KTD13)", async () => {
-    putCopy(storeFolder, buildCopy(), keys.privateKey);
+    publishes(AT_410);
     await restore();
-    putCopy(
-      storeFolder,
-      buildCopy({ heartbeatAt: "2026-12-07T10:05:00.000Z" }),
-      testKeys().privateKey,
-    );
+    putCopy(storeFolder, buildCopy({ heartbeatAt: AT_605 }), testKeys().privateKey);
 
     await restore();
 
     expect(copy.problem).toBe("bad_signature");
-    expect(heartbeat()).toBe("2026-12-07T08:10:00.000Z");
+    expect(heartbeat()).toBe(AT_410);
 
     // Too short to hold even a signature
     writeFileSync(join(storeFolder, PUBLISHED_OBJECT_KEY), "short");
@@ -111,26 +156,24 @@ describe("restoreLatest (U17 step 2)", () => {
   });
 
   it("says when the store can't be reached, and keeps the copy it has", async () => {
-    putCopy(storeFolder, buildCopy(), keys.privateKey);
+    publishes(AT_410);
     await restore();
     const unreachable: ObjectStore = { get: () => Promise.reject(new Error("offline")) };
 
-    await restoreLatest(unreachable, keys.publicKey, dataDir, copy);
+    await restoreLatest(unreachable, keys.publicKey, dataDir, copy, onlineDb);
 
     expect(copy.problem).toBe("unreachable");
-    expect(heartbeat()).toBe("2026-12-07T08:10:00.000Z");
+    expect(heartbeat()).toBe(AT_410);
   });
 
   it("starts from the last good copy after a restart", async () => {
-    putCopy(storeFolder, buildCopy(), keys.privateKey);
+    publishes(AT_410);
     await restore();
     copy.db?.close();
 
     const reopened = openLiveCopy(dataDir);
 
-    expect(reopened.db?.prepare("SELECT heartbeat_at FROM copy_info").pluck().get()).toBe(
-      "2026-12-07T08:10:00.000Z",
-    );
+    expect(reopened.db?.prepare("SELECT heartbeat_at FROM copy_info").pluck().get()).toBe(AT_410);
     reopened.db?.close();
     copy.db = null;
     expect(openLiveCopy(join(folder, "empty"))).toEqual({ db: null, problem: null });
@@ -144,20 +187,26 @@ describe("restoreLatest (U17 step 2)", () => {
     expect(publicKeyFrom(`${text}\n`).equals(keys.publicKey)).toBe(true);
   });
 
-  it("leaves the service's own database unchanged when a copy is swapped in (U17 step 5)", async () => {
-    const onlineDb: Database.Database = openOnlineDatabase(join(folder, "online.db"));
+  it("leaves the service's own records unchanged when a copy is swapped in (U17 step 5)", async () => {
     onlineDb
       .prepare("INSERT INTO rate_limits VALUES ('sign-in:jeyo', 2, '2026-12-07T08:00:00.000Z')")
       .run();
-    const before = onlineDb.serialize();
+    onlineDb
+      .prepare("INSERT INTO sessions VALUES (?, 'csrf', 'fingerprint', ?, ?)")
+      .run("a".repeat(64), AT_410, AT_410);
+    const records = () => ({
+      sessions: onlineDb.prepare("SELECT * FROM sessions").all(),
+      rateLimits: onlineDb.prepare("SELECT * FROM rate_limits").all(),
+    });
+    const before = records();
 
-    putCopy(storeFolder, buildCopy(), keys.privateKey);
+    publishes(AT_410);
     await restore();
-    putCopy(storeFolder, buildCopy({ heartbeatAt: "2026-12-07T10:05:00.000Z" }), keys.privateKey);
+    publishes(AT_605);
     await restore();
 
-    expect(onlineDb.serialize().equals(before)).toBe(true);
-    expect(onlineDb.prepare("SELECT key FROM rate_limits").pluck().all()).toEqual(["sign-in:jeyo"]);
-    onlineDb.close();
+    expect(records()).toEqual(before);
+    // The only thing a swap writes there is the newest heartbeat it accepted
+    expect(onlineDb.prepare("SELECT heartbeat_at FROM accepted_copy").pluck().get()).toBe(AT_605);
   });
 });

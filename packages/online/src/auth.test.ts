@@ -32,6 +32,7 @@ describe("the owner's online sign-in (U17 step 4)", () => {
       keys.publicKey,
       join(folder, "data"),
       copy,
+      onlineDb,
     );
   }
 
@@ -117,7 +118,11 @@ describe("the owner's online sign-in (U17 step 4)", () => {
     expect((await home(cookie)).status).toBe(200);
 
     // The owner changed the password at the gym, and the next copy carries the new hash
-    await arrives({ ownerHash: bcrypt.hashSync("a brand new password", 4) });
+    await arrives({
+      heartbeatAt: "2026-12-07T10:05:00.000Z",
+      ownerHash: bcrypt.hashSync("a brand new password", 4),
+    });
+    expect(copy.problem).toBeNull();
 
     expect((await home(cookie)).status).toBe(303);
     expect(onlineDb.prepare("SELECT count(*) FROM sessions").pluck().get()).toBe(0);
