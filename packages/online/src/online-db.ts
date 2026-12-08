@@ -30,6 +30,13 @@ const STEPS = [
     heartbeat_at TEXT NOT NULL
   );
   `,
+  `
+  -- U18: a member's session names the member; the owner's leaves it empty. For a member,
+  -- password_fingerprint covers their password hash and their locked door code, so a new
+  -- password or a replaced card ends the session. Their door code itself is never stored here:
+  -- it lives only in the service's memory for the session (KTD13)
+  ALTER TABLE sessions ADD COLUMN member_id INTEGER;
+  `,
 ];
 
 /** Opens the service's own database, with the gym PC's settings (KTD2), and brings it up to date. */

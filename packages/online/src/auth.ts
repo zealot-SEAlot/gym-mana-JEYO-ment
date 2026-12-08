@@ -1,13 +1,15 @@
-// The owner's sign-in on the hosted service (KTD5, KTD13, U17 step 4). The owner signs in with
-// the same name and password as at the gym: the password hash comes from the published copy, so a
-// new password set at the gym works online after the next publish, and the sessions it started
-// with the old one end. Staff accounts are never published, so staff can't sign in here.
+// Signing in on the hosted service (KTD5, KTD13, U17 step 4, U18). The owner signs in with the
+// same name and password as at the gym, and a member with their member number and the password
+// they set at the desk (R37). The password hashes come from the published copy, so a new password
+// set at the gym works online after the next publish, and the sessions started with the old one
+// end. Staff accounts are never published, so staff can't sign in here.
 //
 // The guessing limit and the sessions work like the gym PC's (packages/server/src/auth), stored
 // in the service's own database so a restart doesn't reset them. They are written again here
 // because the online package may not import the server's code (KTD16).
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createDecipheriv, createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 
+import { DOOR_CODE_WRAP } from "@jeyos/domain";
 import type { PASSWORD_HASH_METHODS } from "@jeyos/domain";
 import bcrypt from "bcryptjs";
 import type Database from "better-sqlite3";
@@ -32,7 +34,7 @@ export async function verifyPassword(
     return bcrypt.compare(password, passwordHash);
   }
   if (argon2 === null) {
-    throw new Error("The owner's password was hashed with argon2id, but argon2 isn't installed");
+    throw new Error("This password was hashed with argon2id, but argon2 isn't installed");
   }
   return argon2.verify(passwordHash, password);
 }
@@ -79,29 +81,94 @@ function ownerIn(copy: LiveCopy): Owner | undefined {
   return copy.db?.prepare<[], Owner>("SELECT * FROM owner_account").get();
 }
 
-// Which password hash a session was started with, without storing the hash itself
-function fingerprint(passwordHash: string): string {
-  return createHash("sha256").update(passwordHash).digest("hex");
+/** A member's online login as the copy holds it (published-copy.ts). */
+export interface MemberLogin {
+  member_id: number;
+  password_hash: string;
+  password_hash_method: HashMethod;
+  wrap_salt: string;
+  wrapped_code: string;
+}
+
+function memberLoginIn(copy: LiveCopy, memberId: number): MemberLogin | undefined {
+  return copy.db
+    ?.prepare<[number], MemberLogin>("SELECT * FROM member_logins WHERE member_id = ?")
+    .get(memberId);
+}
+
+/**
+ * The member's door code, opened with the password they typed (DOOR_CODE_WRAP), or null when it
+ * doesn't open. The same scrypt key the gym PC worked out; its first half opens the code. The
+ * member's number is checked along with it, so a locked code moved to another row won't open.
+ */
+export async function unwrapDoorCode(login: MemberLogin, password: string): Promise<string | null> {
+  const { keyBytes, nonceBytes, tagBytes } = DOOR_CODE_WRAP;
+  const key = await new Promise<Buffer>((resolve, reject) => {
+    const salt = Buffer.from(login.wrap_salt, "base64");
+    scrypt(password, salt, 2 * keyBytes, DOOR_CODE_WRAP.scrypt, (error, derived) => {
+      if (error === null) {
+        resolve(derived);
+      } else {
+        reject(error);
+      }
+    });
+  });
+  const locked = Buffer.from(login.wrapped_code, "base64");
+  const decipher = createDecipheriv(
+    "aes-256-gcm",
+    key.subarray(0, keyBytes),
+    locked.subarray(0, nonceBytes),
+  );
+  decipher.setAAD(Buffer.from(String(login.member_id)));
+  decipher.setAuthTag(locked.subarray(nonceBytes, nonceBytes + tagBytes));
+  try {
+    return Buffer.concat([
+      decipher.update(locked.subarray(nonceBytes + tagBytes)),
+      decipher.final(),
+    ]).toString("utf8");
+  } catch {
+    return null;
+  }
+}
+
+// Which password hash a session was started with, without storing the hash itself. A member's
+// also covers their locked door code, which changes only with a new code or password
+function fingerprint(...parts: string[]): string {
+  return createHash("sha256").update(parts.join("\n")).digest("hex");
 }
 
 function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-/** A signed-in owner: the CSRF token the sign-out form must send back. */
+/**
+ * Each signed-in member's door code, by session token hash. Only in memory, never in the
+ * service's database or logs (U18 step 4): a restart forgets them, and the member signs in again.
+ * ponytail: a session nobody ends or comes back to keeps its entry until the service restarts,
+ * a few bytes each; sweep idle entries if the host ever runs for months on end
+ */
+export type DoorCodes = Map<string, string>;
+
+/** Someone signed in: the CSRF token the sign-out form must send back, and who they are. */
 export interface SignedIn {
   csrfToken: string;
+  // null for the owner
+  memberId: number | null;
+  // The member's door code from memory, or null for the owner
+  doorCode: string | null;
 }
 
 /**
  * The session behind a cookie's token, or null when there is none, it sat idle past the owner's
- * timeout (R52), or the newest copy has another owner password hash (KTD13). An ended session's
- * row is deleted, so its cookie can never come back. Every request the owner makes counts as
- * activity: these pages never reload by themselves.
+ * timeout (R52), or the newest copy has another password hash, or for a member another door code
+ * (KTD13). A member's session also ends when the service has forgotten their code. An ended
+ * session's row is deleted, so its cookie can never come back. Every request counts as activity:
+ * these pages never reload by themselves.
  */
 export function findSession(
   db: Database.Database,
   copy: LiveCopy,
+  doorCodes: DoorCodes,
   token: string,
   now: Date,
 ): SignedIn | null {
@@ -109,29 +176,45 @@ export function findSession(
   const row = db
     .prepare<
       [string],
-      { csrf_token: string; password_fingerprint: string; last_active_at: string }
-    >("SELECT csrf_token, password_fingerprint, last_active_at FROM sessions WHERE token_hash = ?")
+      {
+        csrf_token: string;
+        password_fingerprint: string;
+        last_active_at: string;
+        member_id: number | null;
+      }
+    >(
+      "SELECT csrf_token, password_fingerprint, last_active_at, member_id FROM sessions WHERE token_hash = ?",
+    )
     .get(tokenHash);
   if (row === undefined) {
     return null;
   }
-  const owner = ownerIn(copy);
   const idleMinutes =
     copy.db?.prepare<[], number>("SELECT session_idle_minutes FROM copy_info").pluck().get() ?? 0;
   const idleMs = now.getTime() - Date.parse(row.last_active_at);
+  const owner = row.member_id === null ? ownerIn(copy) : undefined;
+  const login = row.member_id === null ? undefined : memberLoginIn(copy, row.member_id);
+  const current =
+    owner !== undefined
+      ? fingerprint(owner.password_hash)
+      : login !== undefined
+        ? fingerprint(login.password_hash, login.wrapped_code)
+        : null;
+  const doorCode = doorCodes.get(tokenHash) ?? null;
   if (
-    owner === undefined ||
-    fingerprint(owner.password_hash) !== row.password_fingerprint ||
-    idleMs > idleMinutes * 60_000
+    current !== row.password_fingerprint ||
+    idleMs > idleMinutes * 60_000 ||
+    (row.member_id !== null && doorCode === null)
   ) {
     db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(tokenHash);
+    doorCodes.delete(tokenHash);
     return null;
   }
   db.prepare("UPDATE sessions SET last_active_at = ? WHERE token_hash = ?").run(
     now.toISOString(),
     tokenHash,
   );
-  return { csrfToken: row.csrf_token };
+  return { csrfToken: row.csrf_token, memberId: row.member_id, doorCode };
 }
 
 // The __Host- prefix makes the browser refuse the cookie unless it is Secure, for the whole site,
@@ -156,16 +239,21 @@ function readCookie(request: Request): string | undefined {
 
 const signedInByRequest = new WeakMap<Request, SignedIn>();
 
-/** The signed-in owner behind this request, or null. */
+/** The signed-in owner or member behind this request, or null. */
 export function signedInAs(request: Request): SignedIn | null {
   return signedInByRequest.get(request) ?? null;
 }
 
 /** Mounted before every route, so each can ask signedInAs(request). */
-export function loadSession(db: Database.Database, copy: LiveCopy): RequestHandler {
+export function loadSession(
+  db: Database.Database,
+  copy: LiveCopy,
+  doorCodes: DoorCodes,
+): RequestHandler {
   return (request, _response, next) => {
     const token = readCookie(request);
-    const signedIn = token === undefined ? null : findSession(db, copy, token, new Date());
+    const signedIn =
+      token === undefined ? null : findSession(db, copy, doorCodes, token, new Date());
     if (signedIn !== null) {
       signedInByRequest.set(request, signedIn);
     }
@@ -173,10 +261,21 @@ export function loadSession(db: Database.Database, copy: LiveCopy): RequestHandl
   };
 }
 
-/** The only guard a view needs: the signed-in owner, or the sign-in page. */
+/** The guard on the owner's view: the signed-in owner, or the right sign-in page. */
 export const ownerOnly: RequestHandler = (request, response, next) => {
-  if (signedInAs(request) === null) {
-    response.redirect(303, "/sign-in");
+  const signedIn = signedInAs(request);
+  if (signedIn?.memberId !== null) {
+    // A member goes to their own page, never the owner's (R43)
+    response.redirect(303, signedIn === null ? "/sign-in" : "/member");
+    return;
+  }
+  next();
+};
+
+/** The guard on a member's own page: a signed-in member, or the member sign-in page. */
+export const memberOnly: RequestHandler = (request, response, next) => {
+  if (typeof signedInAs(request)?.memberId !== "number") {
+    response.redirect(303, "/member/sign-in");
     return;
   }
   next();
@@ -199,12 +298,71 @@ function signInPage(message: string | null): string {
           >Password <input name="password" type="password" autocomplete="current-password" required
         /></label>
         <button type="submit">Sign in</button>
-      </form>`,
+      </form>
+      <p><a href="/member/sign-in">Members sign in here</a></p>`,
   );
 }
 
-/** GET and POST /sign-in, and POST /sign-out. Signing in and out change no gym data. */
-export function authRouter(db: Database.Database, copy: LiveCopy): Router {
+function memberSignInPage(message: string | null): string {
+  return page(
+    "Member sign-in",
+    html`<h1>Jeyo's Hardhit: member sign-in</h1>
+      ${message === null ? "" : html`<p class="error" role="alert">${message}</p>`}
+      <form method="post" action="/member/sign-in">
+        <label
+          >Member number
+          <input name="memberNumber" inputmode="numeric" autocomplete="username" required
+        /></label>
+        <label
+          >Password <input name="password" type="password" autocomplete="current-password" required
+        /></label>
+        <button type="submit">Sign in</button>
+      </form>
+      <p>
+        No password yet, or forgot it? Ask at the desk for a code, and set a new password on the
+        gym's device there.
+      </p>`,
+  );
+}
+
+function formValue(request: Request, name: string): string {
+  const body = request.body as Record<string, unknown> | undefined;
+  const value = body?.[name];
+  return typeof value === "string" ? value : "";
+}
+
+// A session's row for this browser, replacing any it had. memberId null is the owner's
+function startSession(
+  db: Database.Database,
+  request: Request,
+  memberId: number | null,
+  passwordFingerprint: string,
+): string {
+  const old = readCookie(request);
+  if (old !== undefined) {
+    db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(hashToken(old));
+  }
+  const token = randomBytes(32).toString("base64url");
+  const now = new Date().toISOString();
+  db.prepare(
+    `INSERT INTO sessions (token_hash, csrf_token, password_fingerprint, created_at, last_active_at, member_id)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  ).run(
+    hashToken(token),
+    randomBytes(32).toString("base64url"),
+    passwordFingerprint,
+    now,
+    now,
+    memberId,
+  );
+  return token;
+}
+
+/**
+ * GET and POST /sign-in and /member/sign-in, and POST /sign-out. Signing in and out change no
+ * gym data.
+ */
+export function authRouter(db: Database.Database, copy: LiveCopy, doorCodes: DoorCodes): Router {
   const router = express.Router();
   router.use(express.urlencoded({ extended: false, limit: "2kb" }));
 
@@ -213,9 +371,8 @@ export function authRouter(db: Database.Database, copy: LiveCopy): Router {
   });
 
   router.post("/sign-in", async (request, response) => {
-    const body = request.body as Record<string, unknown> | undefined;
-    const signInName = typeof body?.["signInName"] === "string" ? body["signInName"] : "";
-    const password = typeof body?.["password"] === "string" ? body["password"] : "";
+    const signInName = formValue(request, "signInName");
+    const password = formValue(request, "password");
     const owner = ownerIn(copy);
     if (owner === undefined) {
       response.status(503).send(signInPage("No copy from the gym has arrived yet. Try later."));
@@ -240,29 +397,77 @@ export function authRouter(db: Database.Database, copy: LiveCopy): Router {
     }
     clearTries(db, limitKey);
 
-    const old = readCookie(request);
-    if (old !== undefined) {
-      db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(hashToken(old));
-    }
-    const token = randomBytes(32).toString("base64url");
-    const now = new Date().toISOString();
-    db.prepare("INSERT INTO sessions VALUES (?, ?, ?, ?, ?)").run(
-      hashToken(token),
-      randomBytes(32).toString("base64url"),
-      fingerprint(owner.password_hash),
-      now,
-      now,
-    );
+    const token = startSession(db, request, null, fingerprint(owner.password_hash));
     response.cookie(COOKIE, token, COOKIE_OPTIONS);
     response.redirect(303, "/");
   });
 
-  // The form carries the session's CSRF token, so another website can't sign the owner out
+  router.get("/member/sign-in", (_request, response) => {
+    response.send(memberSignInPage(null));
+  });
+
+  // A member's sign-in (R37, U18 step 4). Their door code is opened here, with the password they
+  // typed, and kept only in memory for this session
+  router.post("/member/sign-in", async (request, response) => {
+    const typedNumber = formValue(request, "memberNumber").trim();
+    const password = formValue(request, "password");
+    const owner = ownerIn(copy);
+    if (owner === undefined) {
+      response
+        .status(503)
+        .send(memberSignInPage("No copy from the gym has arrived yet. Try later."));
+      return;
+    }
+
+    // Five wrong passwords per member number in 15 minutes (KTD5)
+    const limitKey = `member-sign-in:${typedNumber}`;
+    const waitSeconds = takeTry(db, limitKey, new Date());
+    if (waitSeconds > 0) {
+      response.set("Retry-After", String(waitSeconds));
+      response
+        .status(429)
+        .send(memberSignInPage("Too many wrong tries. Wait 15 minutes, then try again."));
+      return;
+    }
+    const login = /^\d{1,9}$/.test(typedNumber)
+      ? memberLoginIn(copy, Number(typedNumber))
+      : undefined;
+    // A number with no login is checked against the owner's hash instead, so it takes as long
+    // as a wrong password and can't reveal which members have a login
+    const correct = await verifyPassword(
+      password,
+      login?.password_hash ?? owner.password_hash,
+      login?.password_hash_method ?? owner.password_hash_method,
+    );
+    if (!correct || login === undefined) {
+      response.status(401).send(memberSignInPage("Wrong member number or password."));
+      return;
+    }
+    clearTries(db, limitKey);
+    const doorCode = await unwrapDoorCode(login, password);
+    if (doorCode === null) {
+      // The copy's locked code doesn't match the password: only a damaged or meddled-with copy
+      response
+        .status(409)
+        .send(memberSignInPage("Your door code couldn't be opened. Ask at the desk for help."));
+      return;
+    }
+
+    const token = startSession(
+      db,
+      request,
+      login.member_id,
+      fingerprint(login.password_hash, login.wrapped_code),
+    );
+    doorCodes.set(hashToken(token), doorCode);
+    response.cookie(COOKIE, token, COOKIE_OPTIONS);
+    response.redirect(303, "/member");
+  });
+
+  // The form carries the session's CSRF token, so another website can't sign anyone out
   router.post("/sign-out", (request, response) => {
     const signedIn = signedInAs(request);
-    const body = request.body as Record<string, unknown> | undefined;
-    const sent = typeof body?.["csrf"] === "string" ? body["csrf"] : "";
-    if (signedIn !== null && !sameToken(sent, signedIn.csrfToken)) {
+    if (signedIn !== null && !sameToken(formValue(request, "csrf"), signedIn.csrfToken)) {
       response
         .status(403)
         .send(page("Not signed out", html`<p>Reload the page and try again.</p>`));
@@ -271,9 +476,10 @@ export function authRouter(db: Database.Database, copy: LiveCopy): Router {
     const token = readCookie(request);
     if (token !== undefined) {
       db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(hashToken(token));
+      doorCodes.delete(hashToken(token));
     }
     response.clearCookie(COOKIE, COOKIE_OPTIONS);
-    response.redirect(303, "/sign-in");
+    response.redirect(303, typeof signedIn?.memberId === "number" ? "/member/sign-in" : "/sign-in");
   });
 
   return router;

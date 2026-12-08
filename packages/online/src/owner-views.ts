@@ -8,11 +8,17 @@ import { html, page } from "./html.ts";
 import type { Html } from "./html.ts";
 import type { LiveCopy, RestoreProblem } from "./restore-latest.ts";
 
-const gymTime = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", timeStyle: "short" });
-const gymDate = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium" });
+export const gymTime = new Intl.DateTimeFormat("en-PH", {
+  timeZone: "Asia/Manila",
+  timeStyle: "short",
+});
+export const gymDate = new Intl.DateTimeFormat("en-PH", {
+  timeZone: "Asia/Manila",
+  dateStyle: "medium",
+});
 
 // What the owner reads when the newest copy was refused (restore-latest.ts)
-const STALE_NOTICES: Record<RestoreProblem, string> = {
+export const STALE_NOTICES: Record<RestoreProblem, string> = {
   unreachable: "The online storage couldn't be reached, so this may not be the newest copy.",
   bad_signature: "The newest copy wasn't signed by the gym PC, so it was ignored.",
   damaged: "The newest copy was damaged, so it was ignored.",

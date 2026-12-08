@@ -198,7 +198,7 @@ describe("restoreLatest (U17 step 2)", () => {
       .prepare("INSERT INTO rate_limits VALUES ('sign-in:jeyo', 2, '2026-12-07T08:00:00.000Z')")
       .run();
     onlineDb
-      .prepare("INSERT INTO sessions VALUES (?, 'csrf', 'fingerprint', ?, ?)")
+      .prepare("INSERT INTO sessions VALUES (?, 'csrf', 'fingerprint', ?, ?, NULL)")
       .run("a".repeat(64), AT_410, AT_410);
     const records = () => ({
       sessions: onlineDb.prepare("SELECT * FROM sessions").all(),

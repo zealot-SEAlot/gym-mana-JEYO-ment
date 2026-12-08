@@ -38,6 +38,8 @@ function routesOf(app: Express): string[] {
   return found.sort();
 }
 
+const MEMBER = { id: 8, name: "Ana Cruz", password: "ana's long password", code: "9F3A" };
+
 describe("the hosted service (U17)", () => {
   let folder: string;
   let onlineDb: Database.Database;
@@ -49,7 +51,7 @@ describe("the hosted service (U17)", () => {
   beforeEach(async () => {
     folder = mkdtempSync(join(tmpdir(), "jeyos-online-server-"));
     onlineDb = openOnlineDatabase(join(folder, "online.db"));
-    copy = { db: new Database(buildCopy(), { readonly: true }), problem: null };
+    copy = { db: new Database(buildCopy({ logins: [MEMBER] }), { readonly: true }), problem: null };
     app = createOnlineApp(onlineDb, copy);
     server = app.listen(0);
     await new Promise((done) => server.once("listening", done));
@@ -63,9 +65,51 @@ describe("the hosted service (U17)", () => {
     rmSync(folder, { recursive: true, force: true });
   });
 
+  // Who each route lets in (KTD6, R43). A new route must be added here on purpose
+  const EXPECTED: Record<string, "owner" | "member" | "anyone"> = {
+    "GET /": "owner",
+    "GET /member": "member",
+    "GET /sign-in": "anyone",
+    "GET /member/sign-in": "anyone",
+    "POST /sign-in": "anyone",
+    "POST /member/sign-in": "anyone",
+    "POST /sign-out": "anyone",
+  };
+
   it("has no route that changes data: signing in and out are the only POSTs", () => {
-    // A new route must be added here on purpose. U18 adds the member's own view (R43)
-    expect(routesOf(app)).toEqual(["GET /", "GET /sign-in", "POST /sign-in", "POST /sign-out"]);
+    expect(routesOf(app)).toEqual(Object.keys(EXPECTED).sort());
+  });
+
+  it("lets each requester open exactly the pages written for them (permission matrix)", async () => {
+    const signIn = async (path: string, form: Record<string, string>) => {
+      const response = await fetch(`${baseUrl}${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams(form),
+        redirect: "manual",
+      });
+      return response.headers.get("Set-Cookie")?.split(";")[0] ?? "";
+    };
+    const cookies = {
+      owner: await signIn("/sign-in", { signInName: "jeyo", password: OWNER_PASSWORD }),
+      member: await signIn("/member/sign-in", { memberNumber: "8", password: MEMBER.password }),
+      signedOut: "",
+    };
+
+    for (const [route, allowed] of Object.entries(EXPECTED)) {
+      const [method, path] = route.split(" ") as [string, string];
+      if (method !== "GET") {
+        continue;
+      }
+      for (const [requester, cookie] of Object.entries(cookies)) {
+        const response = await fetch(`${baseUrl}${path}`, {
+          headers: { Cookie: cookie },
+          redirect: "manual",
+        });
+        const letIn = allowed === "anyone" || allowed === requester;
+        expect(response.status, `${requester}: ${route}`).toBe(letIn ? 200 : 303);
+      }
+    }
   });
 
   it("refuses every attempt to change data, even from the signed-in owner", async () => {
@@ -181,7 +225,7 @@ describe("readOnlineConfig", () => {
     const fresh = join(folder, "fresh.db");
     openOnlineDatabase(fresh).close();
     const again = openOnlineDatabase(fresh);
-    expect(again.pragma("user_version", { simple: true })).toBe(1);
+    expect(again.pragma("user_version", { simple: true })).toBe(2);
     again.close();
     rmSync(folder, { recursive: true, force: true });
   });

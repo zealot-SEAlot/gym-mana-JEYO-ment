@@ -1,12 +1,15 @@
-// The hosted service's web app (KTD13, U17): the owner's sign-in and the owner's view from home.
-// It has no write routes at all: signing in and out are the only POSTs, and they touch only the
-// service's own sessions. The published copy is opened read-only, so even a bug can't change it.
+// The hosted service's web app (KTD13, U17, U18): the owner's sign-in and view from home, and each
+// member's sign-in and own page. It has no write routes at all: signing in and out are the only
+// POSTs, and they touch only the service's own sessions. The published copy is opened read-only,
+// so even a bug can't change it.
 import type Database from "better-sqlite3";
 import express from "express";
 import type { ErrorRequestHandler, Express, RequestHandler } from "express";
 
-import { authRouter, loadSession, ownerOnly, signedInAs } from "./auth.ts";
+import { authRouter, loadSession, memberOnly, ownerOnly, signedInAs } from "./auth.ts";
+import type { DoorCodes } from "./auth.ts";
 import { STYLE_HASH } from "./html.ts";
+import { memberPage } from "./member-views.ts";
 import { ownerPage } from "./owner-views.ts";
 import type { LiveCopy } from "./restore-latest.ts";
 
@@ -46,14 +49,22 @@ export function createOnlineApp(onlineDb: Database.Database, copy: LiveCopy): Ex
   const app = express();
   app.disable("x-powered-by");
   // The host's proxy ends HTTPS, so Express never sees the owner's own address. Nothing here
-  // uses it: sign-in limits count per sign-in name (KTD5)
+  // uses it: sign-in limits count per sign-in name or member number (KTD5)
   app.use(securityHeaders);
-  app.use(loadSession(onlineDb, copy));
-  app.use(authRouter(onlineDb, copy));
+  // Signed-in members' door codes, in this process's memory only (auth.ts)
+  const doorCodes: DoorCodes = new Map();
+  app.use(loadSession(onlineDb, copy, doorCodes));
+  app.use(authRouter(onlineDb, copy, doorCodes));
 
-  // Owner only. U18 adds the member's own view next to it (R43)
+  // The owner's view, and each member's own page (R43): neither can open the other's
   app.get("/", ownerOnly, (request, response) => {
     response.send(ownerPage(copy, signedInAs(request)!.csrfToken, new Date()));
+  });
+  app.get("/member", memberOnly, (request, response) => {
+    const { memberId, doorCode, csrfToken } = signedInAs(request)!;
+    response.send(
+      memberPage(copy, { memberId: memberId!, doorCode: doorCode!, csrfToken }, new Date()),
+    );
   });
 
   // Anything else, every PUT, PATCH, and DELETE included, is not found: no route changes data
