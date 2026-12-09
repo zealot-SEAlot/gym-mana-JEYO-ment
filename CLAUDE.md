@@ -8,7 +8,7 @@ Jeyo's Hardhit Fitness Center gym management system, a three-student capstone. T
 - **Only the team uses Git and GitHub.** Never commit, push, open or merge pull requests, or change repository settings, and never run workflows that do those things on their own. Leave changes in the working tree and give the exact commands, one per `bash` block.
 - **Never commit gym data:** database files, member photos, certificates, keys, or `.env` files.
 - If a change alters a decision in the plan, update the plan in the same pull request.
-- Each pull request carries at most one migration for each database file: the gym database and the local-only file (KTD17).
+- Each pull request carries at most one migration for each database file: the gym database and the local-only file (KTD17). A `release/` branch that combines already-checked unit pull requests is exempt.
 
 ## Commands
 
