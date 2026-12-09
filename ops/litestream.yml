@@ -1,0 +1,33 @@
+# Litestream settings for the gym PC (U16, KTD13). ops/BACKUP-RESTORE.md copies this file to
+# C:\Program Files\Litestream\ and runs Litestream with it as the JeyosBackup service.
+#
+# Every ${NAME} is filled in from the environment when Litestream starts. The keys come from
+# backup.env in the locked data folder, or from restore-key.env on the owner's USB drive for a
+# restore, never from this file. Written for Litestream 0.5.
+#
+# Only gym.db is listed. local-only.db holds the members who declined the online backup and must
+# never be copied (KTD13), so never add it here.
+
+# Litestream's counters, which the app reads for System Status. 127.0.0.1 keeps them on this PC
+addr: "127.0.0.1:9090"
+
+# A full copy every day, kept for 14 days (336 hours). Older copies, and erased members' old
+# values inside them, are deleted after that (R62). The bucket keeps deleted files 14 more days
+snapshot:
+  interval: 24h
+  retention: 336h
+
+dbs:
+  - path: ${JEYOS_DATA_DIR}/gym.db
+    replica:
+      type: s3
+      bucket: ${JEYOS_BUCKET_NAME}
+      # The replica prefix. The name changes after a restore or a rollback, so each start of
+      # fresh replication gets its own folder (ops/BACKUP-RESTORE.md, Part 5)
+      path: replica/${JEYOS_REPLICA_NAME}
+      endpoint: ${JEYOS_BUCKET_ENDPOINT}
+      region: ${JEYOS_BUCKET_REGION}
+      access-key-id: ${JEYOS_BUCKET_KEY_ID}
+      secret-access-key: ${JEYOS_BUCKET_SECRET}
+      # Some providers need this line too; their S3 guide says so. Remove the # to use it
+      # force-path-style: true

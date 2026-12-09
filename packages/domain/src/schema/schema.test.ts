@@ -11,12 +11,16 @@ import {
   checkIns,
   consents,
   dayPasses,
+  devices,
   doorEvents,
   memberDetails,
+  memberLogins,
   members,
+  oneTimeCodes,
   payments,
   plans,
   products,
+  rateLimits,
   recordChecks,
   recordColumns,
   rejections,
@@ -24,6 +28,7 @@ import {
   saleLineAddOns,
   saleLines,
   sales,
+  sessions,
   settings,
   stockMovements,
   systemState,
@@ -75,6 +80,14 @@ describe("database rules", () => {
 
   it("member_details: no foreign key, because the table also lives in the local-only file", () => {
     expect(rules(memberDetails)).toEqual({ uniqueIndexes: [], checks: [], pointsAt: [] });
+  });
+
+  it("member_logins: one per member, with a known hash method", () => {
+    expect(rules(memberLogins)).toEqual({
+      uniqueIndexes: [],
+      checks: ["member_logins_password_hash_method"],
+      pointsAt: ["members"],
+    });
   });
 
   it("consents: storing data is required, and reminders need the online backup", () => {
@@ -139,7 +152,11 @@ describe("database rules", () => {
 
   it("check_ins: once per day per member, one door entry per pass, door and desk kept apart", () => {
     expect(rules(checkIns)).toEqual({
-      uniqueIndexes: ["check_ins_member_once_per_day", "check_ins_pass_once"],
+      uniqueIndexes: [
+        "check_ins_member_once_per_day",
+        "check_ins_one_override_per_rejection",
+        "check_ins_pass_once",
+      ],
       checks: [
         "check_ins_entry_mode",
         "check_ins_kind",
@@ -264,6 +281,48 @@ describe("database rules", () => {
       checks: ["system_state_one_row", "system_state_confirmed_together"],
       pointsAt: ["accounts"],
     });
+  });
+
+  it("sessions: a stored hash of the cookie's token, never the token, for one account", () => {
+    expect(rules(sessions)).toEqual({
+      uniqueIndexes: [],
+      checks: ["sessions_token_hash"],
+      pointsAt: ["accounts"],
+    });
+  });
+
+  it("rate_limits: keys that name what is guessed, and only real failures", () => {
+    expect(rules(rateLimits)).toEqual({
+      uniqueIndexes: [],
+      checks: ["rate_limits_key_has_kind", "rate_limits_failed_attempts"],
+      pointsAt: [],
+    });
+  });
+
+  it("one_time_codes: stored hashed, unique, one recovery, pairing, and member code at a time", () => {
+    expect(rules(oneTimeCodes)).toEqual({
+      uniqueIndexes: [
+        "one_time_codes_one_recovery",
+        "one_time_codes_one_pairing",
+        "one_time_codes_one_per_member",
+      ],
+      checks: [
+        "one_time_codes_purpose",
+        "one_time_codes_member_access",
+        "one_time_codes_code_hash",
+      ],
+      pointsAt: ["members"],
+    });
+    expect(isUnique(oneTimeCodes, "code_hash")).toBe(true);
+  });
+
+  it("devices: a stored hash of the tablet's token, never the token, and nothing points at it", () => {
+    expect(rules(devices)).toEqual({
+      uniqueIndexes: [],
+      checks: ["devices_token_hash"],
+      pointsAt: [],
+    });
+    expect(isUnique(devices, "token_hash")).toBe(true);
   });
 
   it("recordColumns: points at the entering account, with a check named after the table", () => {

@@ -1,5 +1,7 @@
 // Check-ins, rejected door scans, and the door-event sequence the desk feed follows
 // (R15 to R18, R57, R58, KTD8, KTD10). Built in U5; U9 fills in the day-pass branch.
+// Why the door refused a scan (REJECTION_REASONS) lives in @jeyos/shared, so screens can name it
+import { REJECTION_REASONS } from "@jeyos/shared";
 import { sql } from "drizzle-orm";
 import { check, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
@@ -14,14 +16,6 @@ import { dayPasses } from "./walkins.ts";
 export const doorEvents = sqliteTable("door_events", {
   id: integer("id").primaryKey({ autoIncrement: true }),
 });
-
-// Why the door refused a scan, one per "Reject" box in the scan diagram
-export const REJECTION_REASONS = [
-  "invalid_code",
-  "expired",
-  "already_used_today",
-  "pass_not_valid",
-] as const;
 
 // Every refused door scan, so a desk check-in can point at the rejection it overrode (R58).
 // No account and no void: the door tablet writes these, and nobody corrects them
@@ -112,6 +106,11 @@ export const checkIns = sqliteTable(
     uniqueIndex("check_ins_member_once_per_day")
       .on(table.memberId, table.manilaDate)
       .where(sql`kind = 'scan_using' AND voided = 0`),
+    // A rejection is overridden at most once (U5a), so a double click on "Check in anyway", or two
+    // desks at once, can't put one visit in the report twice. Voiding the override frees it
+    uniqueIndex("check_ins_one_override_per_rejection")
+      .on(table.overriddenRejectionId)
+      .where(sql`voided = 0`),
     // One door entry per day pass (R20, KTD8)
     uniqueIndex("check_ins_pass_once")
       .on(table.dayPassId)

@@ -1,4 +1,5 @@
 // Products, add-ons, and sales (R22 to R25). Built in U10.
+import { PRODUCT_KINDS } from "@jeyos/shared";
 import { sql } from "drizzle-orm";
 import { check, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
@@ -7,8 +8,8 @@ import { payments } from "./payments.ts";
 import { recordChecks, recordColumns } from "./record-columns.ts";
 
 // sealed: an item on the shelf with a stock count, like an energy drink. menu: made or given at
-// the desk with no stock count, like a shake or coaching (schema session, block 6)
-export const PRODUCT_KINDS = ["sealed", "menu"] as const;
+// the desk with no stock count, like a shake or coaching (schema session, block 6). The names
+// live in @jeyos/shared, so the owner's product form uses them too (U10)
 
 // The owner's product list (R22). Products are retired, never deleted, so old sale lines keep pointing at them
 export const products = sqliteTable(

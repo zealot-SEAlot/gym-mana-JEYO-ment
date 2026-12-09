@@ -91,6 +91,9 @@ jobs:
           fi
           echo "No SQL files outside packages/server/src/db/migrations/."
       - name: Allow one new migration per database file
+        # A release/ branch lands several unit pull requests on main at once, and each of them
+        # already passed this check against its own base (KTD17)
+        if: ${{ !startsWith(github.head_ref, 'release/') }}
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
