@@ -1,7 +1,8 @@
 // The door tablet's page at /door (R42, R51, KTD5, U3 plan step 4). The tablet has no account, so
 // this page sits outside the sign-in shell. On load it asks the server whether this browser is a
 // paired tablet; if not, it shows a form for the one-time code from the owner's Devices screen.
-// Pairing stores the device token in an HttpOnly cookie that only scan routes accept.
+// Pairing stores the device token in an HttpOnly cookie that only scan routes accept. A paired
+// tablet shows the door scan screen (ScanPage.tsx).
 import { GYM_NAME, pairDeviceSchema } from "@jeyos/shared";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
@@ -9,6 +10,7 @@ import type { FormEvent } from "react";
 import { api, setCsrfToken } from "../api.ts";
 import { errorMessage, fieldErrorsOf, TextField } from "../forms.tsx";
 import type { FieldErrors } from "../forms.tsx";
+import { ScanPage } from "./ScanPage.tsx";
 
 type State = "checking" | "paired" | "unpaired";
 
@@ -75,8 +77,14 @@ export function PairPage() {
     <main>
       <h1>{GYM_NAME}</h1>
       {state === "checking" && <p>Loading…</p>}
-      {/* U5 replaces this with the door scan screen */}
-      {state === "paired" && <p role="status">This tablet is paired as the door tablet.</p>}
+      {state === "paired" && (
+        <ScanPage
+          onUnpaired={() => {
+            setFormError("This tablet is no longer paired. Ask the owner for a new code.");
+            setState("unpaired");
+          }}
+        />
+      )}
       {state === "unpaired" && (
         <form
           onSubmit={(event) => {

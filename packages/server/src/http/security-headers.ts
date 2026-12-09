@@ -2,10 +2,15 @@
 import type { RequestHandler } from "express";
 
 // The page may load scripts, styles, images, and data only from the gym PC itself. A script slipped
-// into a member's name cannot load code from elsewhere or send data out. U22 adds 'wasm-unsafe-eval'
-// for the door scan page (KTD4), and U4 adds what the member photo camera needs
+// into a member's name cannot load code from elsewhere or send data out. U4 adds what the member
+// photo camera needs
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
+  // 'wasm-unsafe-eval' lets the door scan page start the QR reader the polyfill brings for tablets
+  // without a built-in one (KTD4, U22): WebAssembly code loaded from the gym PC itself. It allows
+  // no eval() of text and no script from anywhere else. The client is one page for every screen,
+  // so every screen gets this line, not only /door
+  "script-src 'self' 'wasm-unsafe-eval'",
   // data: pictures too: the door's scan answer carries the member's photo inside it, since the
   // tablet may not open photo routes (U5, R42). A picture can't run code or send anything out
   "img-src 'self' data:",
