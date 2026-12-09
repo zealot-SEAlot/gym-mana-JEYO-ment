@@ -1,6 +1,6 @@
 // Owner setup on a fresh install, and the owner's forgotten-password reset (R49, KTD5, U3 plan
 // step 1). Setup creates the one owner account and a recovery code to print. Only the gym PC itself
-// may use either: setup needs the secret the install script wrote to the data folder and works only
+// may use either: setup needs the secret the install steps (ops/INSTALL.md) wrote to the data folder and works only
 // while there is no owner; the reset needs the printed recovery code.
 import { readFileSync } from "node:fs";
 
@@ -93,7 +93,7 @@ function issueRecoveryCode(tx: Pick<GymDatabase, "insert">, now: Date): string {
   return code;
 }
 
-/** POST / and POST /recover, mounted at /api/setup. setupSecretFile is where the install script wrote the secret. */
+/** POST / and POST /recover, mounted at /api/setup. setupSecretFile is where the install steps wrote the secret. */
 export function setupRouter(db: GymDatabase, setupSecretFile: string): Router {
   const router = express.Router();
 
@@ -114,7 +114,7 @@ export function setupRouter(db: GymDatabase, setupSecretFile: string): Router {
       try {
         expected = readFileSync(setupSecretFile, "utf8").trim();
       } catch {
-        // The install script hasn't run, or the file was moved. Says so, instead of "wrong secret"
+        // The install steps haven't run, or the file was moved. Says so, instead of "wrong secret"
         throw new HttpError(503, "setup_secret_missing");
       }
       if (expected === "" || !sameToken(setupSecret, expected)) {

@@ -1,5 +1,5 @@
 // The Express app: the JSON API under /api, and the built client pages for everything else (U2).
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 
 import express from "express";
 import type { Express } from "express";
@@ -13,7 +13,11 @@ import { staffRouter } from "./auth/staff.ts";
 import { checkInsRouter } from "./checkins/checkin.routes.ts";
 import { correctionsRouter } from "./corrections/corrections.routes.ts";
 import type { GymDatabase, LocalOnlyDatabase } from "./db/client.ts";
+<<<<<<< HEAD
 import { deskFeedRouter } from "./events/desk-feed.ts";
+=======
+import { clockRouter } from "./http/clock-guard.ts";
+>>>>>>> origin/feat/clock-confirm
 import { errorHandler, HttpError } from "./http/errors.ts";
 import { noStore, securityHeaders } from "./http/security-headers.ts";
 import type { InsightSource } from "./insights/insights.service.ts";
@@ -31,7 +35,7 @@ import { dayPassesRouter } from "./walkins/daypass.routes.ts";
 
 /**
  * Builds the app. clientDir is the folder Vite builds the client into (packages/client/dist), and
- * setupSecretFile is the install script's secret for owner setup. localOnlyDb is the local-only
+ * setupSecretFile is the secret the install steps (ops/INSTALL.md) wrote for owner setup. localOnlyDb is the local-only
  * file for members who declined the online backup (KTD13), and photosDir holds member photos.
  * insightsDemo is the demo database the insights routes read in demo mode (R33); leave it out
  * when demo mode is off.
@@ -59,7 +63,7 @@ export function createApp({
   insightsDemo?: InsightSource;
 }): Express {
   const app = express();
-  const indexFile = join(resolve(clientDir), "index.html");
+  const clientRoot = resolve(clientDir);
 
   // Express names itself in an X-Powered-By header by default, which only helps an attacker
   app.disable("x-powered-by");
@@ -81,6 +85,7 @@ export function createApp({
   api.use("/staff", staffRouter(db));
   api.use("/devices", devicesRouter(db));
   api.use("/members", membersRouter(db, localOnlyDb, photosDir));
+<<<<<<< HEAD
   api.use("/member-login", memberLoginRouter(db, localOnlyDb));
   api.use("/payments", paymentsRouter(db));
   api.use("/check-ins", checkInsRouter(db, localOnlyDb, photosDir));
@@ -97,6 +102,9 @@ export function createApp({
     systemStatusRouter(db, localOnlyDb, { dataDir, certFile, updateCopiesDir }),
   );
   api.use("/insights", insightsRouter(db, localOnlyDb, insightsDemo ?? null));
+=======
+  api.use("/clock", clockRouter(db));
+>>>>>>> origin/feat/clock-confirm
   api.use(() => {
     throw new HttpError(404, "not_found");
   });
@@ -108,7 +116,9 @@ export function createApp({
   // The client switches screens itself, so a reload on /members/42 must still get the client page
   // Anyone: the page itself holds no gym data, and every /api route it calls has its own guard
   app.get("/{*path}", allow("anyone"), (_request, response) => {
-    response.sendFile(indexFile);
+    // Given as a name inside root, so a dot-folder above the app (.claude\worktrees) is allowed;
+    // sendFile refuses a full path with any dot-folder in it
+    response.sendFile("index.html", { root: clientRoot });
   });
 
   app.use(errorHandler);

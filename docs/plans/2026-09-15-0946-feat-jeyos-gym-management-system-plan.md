@@ -681,7 +681,7 @@ flowchart TB
   5. Send a strict content security policy, `frame-ancestors 'none'`, HSTS, and no-store caching on `/api`, and set session cookies `Secure`, `HttpOnly`, and `SameSite=Strict`.
   6. Add the Manila-day helper, plan-length addition, and decimal-text centavo parsing to `packages/shared` (KTD7).
   7. Add the audit log and personal-values table with triggers that refuse updates and deletes, and build the erasure exception as a transaction-scoped flag that only the erasure service sets (KTD9, U8).
-  8. Add the clock guard from KTD7 as one database trigger on each table with the shared record columns, so no service can forget it, and validate request bodies with shared Zod schemas through one error handler, which answers a refused record with 409 `clock_behind`. Confirming the clock resets the latest entry time to the confirmed time. (session-settled: U2c pairing session; a guard on every POST request would also block sign-in and the confirmation itself.)
+  8. Add the clock guard from KTD7 as one database trigger on each table with the shared record columns, so no service can forget it, and validate request bodies with shared Zod schemas through one error handler, which answers a refused record with 409 `clock_behind`. Confirming the clock resets the latest entry time to the confirmed time. (session-settled: U2c pairing session; a guard on every POST request would also block sign-in and the confirmation itself.) (Clock follow-up: the owner confirms on the owner-only Clock screen, through `GET /api/clock` and `POST /api/clock/confirm`. The screen shows the PC's time in gym time, warns while it reads behind the last saved record, and asks the owner to read the date once more before confirming. Who confirmed and when stays in `system_state`, so it needs no audit row.)
 - **Execution note:** ships as three pull requests: database, schema and the time and money helpers; HTTPS, headers and validation; settings, the audit log and the clock guard. The clock guard waits for the third because it ships with the audit triggers in the same hand-written migration, and stores the owner's time confirmation in the system state row (U2a schema session, block 2).
 - **Test scenarios:**
   - 2026-09-15T15:59:59Z falls on September 15 in Manila, and 2026-09-15T16:00:00Z falls on September 16.
@@ -984,15 +984,17 @@ flowchart TB
 - **Dependencies:** U2.
 - **Files:** `ops/INSTALL.md`, `ops/DEVICE-SETUP.md`, `ops/AFTER-POWER-CUT.md`, `ops/OPERATIONS.md`, `ops/install-service.ps1`, `packages/server/src/config.ts`
 - **Approach:**
-  1. Document installing Node 24, building the app, and registering it as an NSSM service under its own Windows account, restarting on failure and starting on boot (KTD11).
-  2. Keep the database, photos, certificates, setup secret, and service credentials in a data folder outside the repo and outside any synced folder, readable only by the service account.
+  1. Document installing Node 24, building the app, and registering it as an NSSM service under its own Windows account, restarting on failure and starting on boot (KTD11). (U14: the app goes in `C:\Program Files\Jeyos\app`, where only administrators can change it, and runs as the `JeyosGym` service under a local account `jeyos-svc`. Its random password is never shown or kept; if the service is ever set up again, the account gets a new one. NSSM starts `node` in the server folder with the relative `src\index.ts`, so no argument has a space in it. `INSTALL.md` gives each command by hand instead of `ops/install-service.ps1`, so the team runs and checks each step on the spare PC first; a script can follow once those steps are proven. The app folder must not sit under a folder whose name starts with a dot, because Express refuses to send the client page from such a path. The PC is also set never to sleep, since a sleeping PC cannot answer the door tablet.)
+  2. Keep the database, photos, certificates, setup secret, and service credentials in a data folder outside the repo and outside any synced folder, readable only by the service account. (U14: `C:\JeyosData`, locked with `icacls` to Windows itself, administrators, and `jeyos-svc`, with the service's log in `logs\`. The setup secret is 32 random bytes written as hex. The app reads only `JEYOS_DATA_DIR`, and `JEYOS_PORT` stays at its default, 443.)
   3. Set the gym Wi-Fi connection on the gym PC to a Private network and allow only the app's HTTPS port through Windows Firewall, then confirm a phone on the gym Wi-Fi can reach the PC.
   4. Give staff a standard Windows login that cannot read the data folder, and turn on device encryption.
   5. Document the KTD3 certificate steps:
      - Reserve the gym PC's LAN address in the router with the owner's router login. If nobody can sign in to the router, set a fixed address on the gym PC in Windows network settings, picked near the top of the address range and checked unused. Then create the name-constrained authority and the certificate, then move the authority key off the gym PC.
      - Trust it on the gym's devices and the owner's and staff phones (Windows, Android, and iOS, including the separate iOS full-trust step), and never on members' phones.
      - Remove it from a departing staff member's phone.
-  6. Document door tablet setup: scan page pinned with screen pinning or Guided Access, camera permission granted, and screen kept awake.
+
+     (U14: the OpenSSL that comes with Git for Windows makes both certificates, writing straight to the USB drive the owner keeps, so the authority key never touches the gym PC's disk. The authority uses an ECDSA P-256 key, lasts 10 years, and permits only the PC's name, `localhost`, the reserved address, and `127.0.0.1`. The PC's certificate lasts 825 days, the longest iOS accepts for any TLS certificate, and `OPERATIONS.md` renews it every two years. Phones and the tablet open the address, because phones cannot reliably look up a Windows PC's name. The address is written into the authority, so a new address means a new authority and setting up every device again; that is why the address is fixed first.)
+  6. Document door tablet setup: scan page pinned with screen pinning or Guided Access, camera permission granted, and screen kept awake. (U14: `DEVICE-SETUP.md` pairs the tablet at `/door` with a code from the owner's Devices screen, as U3c built them. The camera step waits for U22's scan page.)
   7. Document desk printing with headers and footers off, the optional kiosk printing setting, Windows Update active hours covering opening hours, and a UPS recommendation.
   8. Write the after-power-cut check:
      - The service is back and the gym PC still has its reserved address.
@@ -1000,7 +1002,7 @@ flowchart TB
      - The last records before the cut exist.
      - The tablet reconnects.
      - Paper records get entered (U13).
-  9. Document the R5 fallback: when Wi-Fi fails, staff use the app on the gym PC itself through `localhost`.
+  9. Document the R5 fallback: when Wi-Fi fails, staff use the app on the gym PC itself through `localhost`. (U14: printing, the Wi-Fi fallback, certificate renewal, staff changes, and restarting the service are in `OPERATIONS.md`. Where `AFTER-POWER-CUT.md` needs a screen that does not exist yet, it names the unit that adds it: the U11 daily report and the U13 back-entry screens. The owner's confirm-the-clock screen is not assigned to a unit yet; `confirmClock` from U2c has no route.)
 - **Execution note:** Packaging and configuration; the certificate and tablet steps run during the foundation phase so U22 can prove scanning on real hardware.
 - **Test expectation:** none -- operational setup; the clean-install check is the proof.
 - **Verification:**

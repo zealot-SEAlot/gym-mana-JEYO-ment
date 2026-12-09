@@ -15,12 +15,16 @@ import { ExpiringSoon } from "../desk/ExpiringSoon.tsx";
 import { MemberList } from "../desk/MemberList.tsx";
 import { MemberProfile } from "../desk/MemberProfile.tsx";
 import { RegisterMemberPage } from "../desk/RegisterMemberPage.tsx";
+<<<<<<< HEAD
 import { RenewPage } from "../desk/RenewPage.tsx";
 import { SalePage } from "../desk/SalePage.tsx";
 import { SellDayPass } from "../desk/SellDayPass.tsx";
 import { SetMemberPassword } from "../desk/SetMemberPassword.tsx";
 import { ClosingTimeSetting } from "../owner/ClosingTimeSetting.tsx";
 import { CorrectionsPage } from "../owner/CorrectionsPage.tsx";
+=======
+import { ClockPage } from "../owner/ClockPage.tsx";
+>>>>>>> origin/feat/clock-confirm
 import { DevicesPage } from "../owner/DevicesPage.tsx";
 import { ImportReconciliation } from "../owner/ImportReconciliation.tsx";
 import { InsightsPage } from "../owner/InsightsPage.tsx";
@@ -125,6 +129,7 @@ export const SCREENS: readonly Screen[] = [
     element: <ImportReconciliation />,
   },
   { path: "/owner/devices", label: "Devices", group: "owner", element: <DevicesPage /> },
+<<<<<<< HEAD
   // Ringing up sealed items, shakes, and coaching (R22 to R25, F4)
   { path: "/desk/sell", label: "Sell", group: "desk", element: <SalePage /> },
   // Prices, restocks, and stock corrections are the owner's alone (R4, R26, R63)
@@ -181,4 +186,8 @@ export const SCREENS: readonly Screen[] = [
   // Members who may not renew and shelf items about to run out, with the numbers behind each
   // (R29 to R33, KTD12)
   { path: "/owner/insights", label: "Insights", group: "owner", element: <InsightsPage /> },
+=======
+  // Saving stops after a clock reset until the owner confirms the time here (KTD7, R56)
+  { path: "/owner/clock", label: "Clock", group: "owner", element: <ClockPage /> },
+>>>>>>> origin/feat/clock-confirm
 ];

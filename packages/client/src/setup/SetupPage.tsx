@@ -96,7 +96,7 @@ export function SetupPage() {
       setup_secret_wrong:
         "That setup secret is wrong. Copy it again from setup-secret.txt in the gym data folder.",
       setup_secret_missing:
-        "The gym PC has no setup secret yet. Run the install script on the gym PC first.",
+        "The gym PC has no setup secret yet. Do Part 5 of ops/INSTALL.md on the gym PC first.",
     });
   }
 
@@ -109,7 +109,7 @@ export function SetupPage() {
         <form onSubmit={submit}>
           <h2>Set up the owner account</h2>
           <p>
-            This makes the one owner account. The install script wrote the setup secret to
+            This makes the one owner account. The install steps wrote the setup secret to
             setup-secret.txt in the gym data folder.
           </p>
           {form.formError !== null && <p role="alert">{form.formError}</p>}

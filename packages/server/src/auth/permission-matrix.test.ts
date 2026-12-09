@@ -59,6 +59,7 @@ const EXPECTED: Record<string, Access[]> = {
   "POST /api/members/:id/erasure": ["owner"],
   // Making a member active without a payment is the owner's alone (R4, R44)
   "POST /api/members/:id/carried-over-expiry": ["owner"],
+<<<<<<< HEAD
   // Staff give a member a one-time code at the desk for their online login (R37)
   "POST /api/member-login/codes": ["owner", "staff"],
   // Members have no session here; the desk code is the proof, like a tablet's pairing code (KTD3)
@@ -131,6 +132,11 @@ const EXPECTED: Record<string, Access[]> = {
   "GET /api/insights": ["owner"],
   "GET /api/insights/demo-mode": ["owner"],
   "PATCH /api/insights/rules": ["owner"],
+=======
+  // Confirming the PC's clock reopens saving after a clock reset, so it is the owner's alone (KTD7)
+  "GET /api/clock": ["owner"],
+  "POST /api/clock/confirm": ["owner"],
+>>>>>>> origin/feat/clock-confirm
   "GET /{*path}": ["anyone"],
 };
 
