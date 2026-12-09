@@ -13,11 +13,8 @@ import { staffRouter } from "./auth/staff.ts";
 import { checkInsRouter } from "./checkins/checkin.routes.ts";
 import { correctionsRouter } from "./corrections/corrections.routes.ts";
 import type { GymDatabase, LocalOnlyDatabase } from "./db/client.ts";
-<<<<<<< HEAD
 import { deskFeedRouter } from "./events/desk-feed.ts";
-=======
 import { clockRouter } from "./http/clock-guard.ts";
->>>>>>> origin/feat/clock-confirm
 import { errorHandler, HttpError } from "./http/errors.ts";
 import { noStore, securityHeaders } from "./http/security-headers.ts";
 import type { InsightSource } from "./insights/insights.service.ts";
@@ -85,7 +82,6 @@ export function createApp({
   api.use("/staff", staffRouter(db));
   api.use("/devices", devicesRouter(db));
   api.use("/members", membersRouter(db, localOnlyDb, photosDir));
-<<<<<<< HEAD
   api.use("/member-login", memberLoginRouter(db, localOnlyDb));
   api.use("/payments", paymentsRouter(db));
   api.use("/check-ins", checkInsRouter(db, localOnlyDb, photosDir));
@@ -102,9 +98,7 @@ export function createApp({
     systemStatusRouter(db, localOnlyDb, { dataDir, certFile, updateCopiesDir }),
   );
   api.use("/insights", insightsRouter(db, localOnlyDb, insightsDemo ?? null));
-=======
   api.use("/clock", clockRouter(db));
->>>>>>> origin/feat/clock-confirm
   api.use(() => {
     throw new HttpError(404, "not_found");
   });
