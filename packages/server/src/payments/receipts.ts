@@ -108,3 +108,16 @@ export function saveReceipt(
   }
   return "saved";
 }
+
+/** The full path of the payment's receipt photo, or null when it has none or doesn't exist. */
+export function receiptPath(gym: GymDatabase, photosDir: string, paymentId: number): string | null {
+  const payment = gym
+    .select({ receiptFileName: payments.receiptFileName })
+    .from(payments)
+    .where(eq(payments.id, paymentId))
+    .get();
+  if (payment?.receiptFileName == null) {
+    return null;
+  }
+  return join(receiptsFolder(photosDir), payment.receiptFileName);
+}

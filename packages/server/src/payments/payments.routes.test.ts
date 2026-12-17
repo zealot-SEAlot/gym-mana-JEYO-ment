@@ -1,10 +1,14 @@
 // The payment routes through real HTTP, signed in as staff. Who may call them is the permission
 // matrix's job (permission-matrix.test.ts); the rules for saving are in payments.service.test.ts
+import { mkdtempSync, rmSync } from "node:fs";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { manilaDate } from "@jeyos/shared";
 import type Database from "better-sqlite3";
+import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createApp } from "../app.ts";
@@ -23,9 +27,11 @@ describe("payment routes", () => {
   let baseUrl: string;
   // Lee's browser at the desk: session cookie and CSRF token
   let staff: Record<string, string>;
+  let photosDir: string;
 
   beforeEach(async () => {
     const opened = openTestDatabase();
+    photosDir = mkdtempSync(join(tmpdir(), "jeyos-payment-routes-test-"));
     ({ sqlite, db: gym } = opened);
     sqlite.exec(
       "INSERT INTO accounts (id, display_name, sign_in_name, role, password_hash, password_hash_method) VALUES (2, 'Lee', 'lee', 'staff', 'hash', 'argon2id')",
@@ -35,7 +41,7 @@ describe("payment routes", () => {
       setupSecretFile: "no-secret",
       db: gym,
       localOnlyDb: opened.localOnlyDb,
-      photosDir: "no-photos",
+      photosDir,
       dataDir: "no-data",
       certFile: "no-cert",
       updateCopiesDir: "no-copies",
@@ -49,6 +55,7 @@ describe("payment routes", () => {
   afterEach(async () => {
     await new Promise((done) => server.close(done));
     sqlite.close();
+    rmSync(photosDir, { recursive: true, force: true });
   });
 
   const list = (query: string) => fetch(`${baseUrl}/api/payments${query}`, { headers: staff });
@@ -98,4 +105,60 @@ describe("payment routes", () => {
       });
     },
   );
+
+  describe("receipt photos", () => {
+    const pay = (method: "cash" | "gcash") =>
+      gym.transaction(() =>
+        recordPayment(gym, normalEntry(STAFF, new Date()), {
+          kind: "day_pass",
+          amountCentavos: 10000,
+          method,
+          referenceNumber: method === "cash" ? null : "1023 456 789",
+        }),
+      );
+    // The camera's picture as the request body, like a member photo
+    const upload = (id: number | string, body: Buffer) =>
+      fetch(`${baseUrl}/api/payments/${String(id)}/receipt`, {
+        method: "POST",
+        headers: { ...staff, "Content-Type": "image/jpeg" },
+        body,
+      });
+    const screenshot = () =>
+      sharp({ create: { width: 1080, height: 2400, channels: 3, background: "#ffffff" } })
+        .png()
+        .toBuffer();
+
+    it("saves a GCash receipt and shows it back as a JPEG", async () => {
+      const id = pay("gcash");
+
+      expect((await upload(id, await screenshot())).status).toBe(204);
+
+      const shown = await fetch(`${baseUrl}/api/payments/${String(id)}/receipt`, {
+        headers: staff,
+      });
+      expect(shown.status).toBe(200);
+      expect(shown.headers.get("content-type")).toBe("image/jpeg");
+      const metadata = await sharp(Buffer.from(await shown.arrayBuffer())).metadata();
+      expect(metadata).toMatchObject({ format: "jpeg", height: 1600 });
+    });
+
+    it("refuses a cash payment with 409 and something that isn't a picture with 415", async () => {
+      const cash = await upload(pay("cash"), await screenshot());
+      expect(cash.status).toBe(409);
+      expect(await cash.json()).toEqual({ error: "not_e_wallet" });
+
+      const notPicture = await upload(pay("gcash"), Buffer.from("MZ not really a photo"));
+      expect(notPicture.status).toBe(415);
+    });
+
+    it("answers 404 for a missing payment and for a payment without a receipt", async () => {
+      expect((await upload(999, await screenshot())).status).toBe(404);
+      expect((await upload("abc", await screenshot())).status).toBe(404);
+      const none = await fetch(`${baseUrl}/api/payments/${String(pay("gcash"))}/receipt`, {
+        headers: staff,
+      });
+      expect(none.status).toBe(404);
+      expect(await none.json()).toEqual({ error: "receipt_not_found" });
+    });
+  });
 });

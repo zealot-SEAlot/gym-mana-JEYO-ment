@@ -67,6 +67,9 @@ const EXPECTED: Record<string, Access[]> = {
   "GET /api/members/import-reconciliation": ["owner"],
   // The desk checks the day's takings; the door tablet never sees money (R27, R42)
   "GET /api/payments": ["owner", "staff"],
+  // Receipt photos show a customer's name and phone number; the door tablet never sees one (R42, R64)
+  "POST /api/payments/:id/receipt": ["owner", "staff"],
+  "GET /api/payments/:id/receipt": ["owner", "staff"],
   // The one route the door tablet may write to (R42, R54); staff check in at the desk instead
   "POST /api/check-ins/scan": ["door"],
   // Check-in by name and "Check in anyway" are the desk's (R16)

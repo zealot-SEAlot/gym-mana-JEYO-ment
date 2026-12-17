@@ -83,7 +83,7 @@ export function createApp({
   api.use("/devices", devicesRouter(db));
   api.use("/members", membersRouter(db, localOnlyDb, photosDir));
   api.use("/member-login", memberLoginRouter(db, localOnlyDb));
-  api.use("/payments", paymentsRouter(db));
+  api.use("/payments", paymentsRouter(db, photosDir));
   api.use("/check-ins", checkInsRouter(db, localOnlyDb, photosDir));
   api.use("/day-passes", dayPassesRouter(db));
   api.use("/desk-feed", deskFeedRouter(db, localOnlyDb));
