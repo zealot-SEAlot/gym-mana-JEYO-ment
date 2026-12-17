@@ -30,6 +30,11 @@ export const payments = sqliteTable(
       sql`lower(replace(reference_number, ' ', ''))`,
       { mode: "virtual" },
     ),
+    // The server-generated file name of the customer's e-wallet receipt photo in the receipts
+    // folder (R64, KTD21). Empty for cash, before staff add one, and after the retention job
+    // deletes it. U23's service, not a check here, refuses a receipt on a cash payment: adding a
+    // check would make drizzle-kit rebuild this table, which drops its clock-guard trigger
+    receiptFileName: text("receipt_file_name"),
   },
   (table) => [
     recordChecks("payments"),

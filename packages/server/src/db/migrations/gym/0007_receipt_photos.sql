@@ -1,0 +1,1 @@
+ALTER TABLE `payments` ADD `receipt_file_name` text;

@@ -50,6 +50,13 @@
       "when": 1796734954424,
       "tag": "0006_member_logins",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797475156225,
+      "tag": "0007_receipt_photos",
+      "breakpoints": true
     }
   ]
 }
