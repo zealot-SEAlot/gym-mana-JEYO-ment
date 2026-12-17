@@ -29,8 +29,9 @@ const ACCEPTED = new Set(["jpeg", "png", "webp"]);
  * Checks the upload is really a picture and returns the JPEG to save, or null when it isn't one.
  * Turns the picture upright using the camera's rotation tag, then saves a fresh JPEG with no
  * metadata, so the phone's location and model never reach the gym PC's disk or the backup.
+ * side is the longest edge to keep: a face needs 600 pixels, a receipt's small print more (U23).
  */
-export async function preparePhoto(upload: Buffer): Promise<Buffer | null> {
+export async function preparePhoto(upload: Buffer, side = SIDE): Promise<Buffer | null> {
   try {
     // limitInputPixels refuses a small file that would unpack into a huge picture and fill memory.
     // Inside the try: sharp refuses an empty upload as soon as it is handed one
@@ -41,7 +42,7 @@ export async function preparePhoto(upload: Buffer): Promise<Buffer | null> {
     }
     return await image
       .rotate()
-      .resize(SIDE, SIDE, { fit: "inside", withoutEnlargement: true })
+      .resize(side, side, { fit: "inside", withoutEnlargement: true })
       .jpeg({ quality: 80 })
       .toBuffer();
   } catch {
