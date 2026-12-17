@@ -46,8 +46,8 @@ The gym's internet can drop, and the concept paper requires check-in to keep wor
 - A1. Owner or manager: sets plans and prices, manages stock and staff accounts, reads reports and insights, and checks the business from home.
 - A2. Front-desk staff: registers members, takes payments, sells products and shakes, sells walk-in day passes, and checks people in from the desk.
 - A3. Member: shows a QR code at the door and, once member logins exist, views their own code, expiry, and visits online.
-- A4. Walk-in customer: pays for a single day and enters with a day pass.
-- A5. Door tablet: a tablet or spare phone at the entrance that scans codes and shows the result.
+- A4. Walk-in customer: pays for a single day, at the desk or by GCash or Maya on the door tablet, and enters with a day pass.
+- A5. Door tablet: a tablet or spare phone at the entrance that scans codes and shows the result, and takes self-service day-pass requests for staff to approve.
 
 Trainers are not actors in this version (see Scope Boundaries).
 
@@ -55,18 +55,19 @@ Trainers are not actors in this version (see Scope Boundaries).
 
 - **The gym PC is the server; devices reach it over the gym Wi-Fi.** Internet is needed only for the online extras. Governs R1, R2, R5. (session-settled: user-directed — chosen over per-device copies that sync later and over an online-first hosted system: avoids conflicting records between devices and dependence on paid hosting.)
 - **From-home screens read the online backup copy and show when it was last updated.** Governs R36, R38. (session-settled: user-directed — chosen over a live connection to the gym PC: from-home features keep working at night and during outages, at the cost of data that can lag.)
-- **Walk-ins pay before entering and get a one-day QR pass.** Governs R19, R20, R21. (session-settled: user-directed — chosen over logging a visit to be paid before leaving and over a scanner-controlled door lock: needs no hardware purchase, and front-desk staff make sure every walk-in pays.)
+- **Walk-ins pay before entering and get a one-day QR pass.** Governs R19, R20, R21, R65. (session-settled: user-directed — chosen over logging a visit to be paid before leaving and over a scanner-controlled door lock: needs no hardware purchase, and front-desk staff make sure every walk-in pays. A self-service pass from the door tablet still needs a staff approval before it exists.)
 - **Codes are scanned by a door tablet, with check-in by name at the desk as the fallback.** Governs R13, R14, R16. (session-settled: user-directed — chosen over a door tablet with no fallback and over staff scanning everyone at the desk: fast at busy times and still handles forgotten codes.)
 - **A member code works once per day; the door shows the member's photo and staff can override at the desk.** Governs R14, R15, R16. (session-settled: user-directed — chosen over blocking a code only while the member is inside and over phone codes that change every 30 seconds: cheap to build and matches the rule the client already heard.)
 - **Membership plans are time-based and defined by the owner.** Governs R6, R7. (session-settled: user-directed — chosen over a fixed monthly plan plus day pass and over visit-count packs: covers student rates and promos without code changes.)
 - **Sealed items carry stock counts; shakes are logged with add-ons but do not deduct ingredients.** Governs R22, R23, R24, R25. (session-settled: user-directed — chosen over recipe-based ingredient deduction and over a sales log with no stock: solves the stock problem without recipe math that drifts when bananas spoil.)
 - **Payments are cash or GCash/Maya, with the e-wallet reference number typed in by staff.** Governs R27. (session-settled: user-directed — chosen over cash only and over automatic online payment confirmation: works offline and needs no payment-provider verification or fees.)
+- **An e-wallet payment can carry a photo of the customer's receipt, and a self-service one must.** Governs R64, R65. A receipt photo is evidence for the owner's end-of-day check, not proof of payment on its own, because a screenshot is easy to edit or reuse: staff still confirm the money reached the gym's own GCash or Maya account before they approve or record it. (session-settled: user-directed, December 2026 — chosen over a reference number alone and over an online payment provider's checkout page, which needs internet, a public address for the gym PC, a registered business account, and a fee on every payment.)
 - **The AI feature is offline owner insights: renewal-risk alerts and stock run-out predictions.** Governs R29, R30, R31, R32, R33. (session-settled: user-directed — chosen over a face check at the door, which the user dropped, and over logbook-page scanning, an ask-your-gym assistant, and a busy-hours forecast: runs without internet and protects renewal and sales income.)
 - **All extras stay planned and are built after the core in a fixed cut order.** Governs R39, R40. (session-settled: user-directed — chosen over a fixed smaller first version of core, insights, backup, and owner remote view: the team wants the full scope, accepting that the demo scope is settled late.)
 - **Trainer features wait for a later version.** (session-settled: user-directed — chosen over trainer client lists with paid sessions, a view-only client list, and full coaching tools: keeps the first version on the problems from the client discussion.) The semi-manager asked for coaching in the Week 3 interview, both monthly and per session. Until trainer features are built, the owner sells coaching as priced menu items with no stock count, so coaching income still reaches payments and the daily report (R24, R27).
 - **There is exactly one owner account, used only by the owner.** Governs R49, R50. Setup creates it, and nothing can add a second owner or promote a staff account. (session-settled: team decision, U2a schema session.)
 - **Owner and staff sign in with a sign-in name and password, not an email address.** Governs R3, R49, R50. Setup and sign-in happen on the gym PC and the gym Wi-Fi, where no email can be sent or checked, and a forgotten password is reset with the owner's recovery code (R49) or by the owner (R50). (session-settled: team schema session, U2a.)
-- **Walk-ins pay at the desk before they get a pass.** Governs R19, R20. There is no self-service walk-in form: the Week 3 staff interview confirmed that unpaid walk-ins are the problem, and a form on the online service would let people in before paying and would stop working when the internet drops.
+- **Walk-ins can request a day pass on the door tablet, and staff approve it at the desk.** Governs R19, R20, R65, R66. A walk-in who pays by GCash or Maya enters the reference number on the door tablet and lets the tablet photograph the receipt on their phone. The request waits on the desk screen with a sound, and the pass exists only after a staff member checks the gym's e-wallet account and approves it. Cash still goes to the desk. The form stays on the door tablet on the gym Wi-Fi, never on the online service: the Week 3 staff interview confirmed that unpaid walk-ins are the problem, and an online form would let people in before anyone checked the payment and would stop working when the internet drops. (session-settled: user-directed, December 2026 — chosen over desk-only sales, the version 1 rule.)
 - **Early renewals extend from the old expiry date; late renewals start on the payment date.** Members who renew early lose no days. Governs R11.
 - **Members use their own phones only through the online service.** Members set their password on a gym device at the desk and view their code, expiry, and visits online, which also works inside the gym while its internet is up. Governs R37, R43. (session-settled: user-directed — chosen over member phones reaching the gym PC over the gym Wi-Fi and over no member self-view in this version: members' phones never show certificate warnings and never need the gym's certificate authority.)
 - **A monthly renewal after a month-end clamp returns to the member's original day.** An expiry of January 31 renews to February 28, then to March 31. Governs R55. (session-settled: user-directed — chosen over staying on the clamped day: a member whose expiry falls on the 29th to 31st does not lose days every year.)
@@ -81,7 +82,7 @@ Trainers are not actors in this version (see Scope Boundaries).
 - R4. Staff can register members, record payments and sales, and check people in, but cannot change prices or plans, delete records, or manage accounts.
 - R5. When the gym Wi-Fi fails, staff can still check people in, record payments, and sell directly on the gym PC.
 - R41. The owner can correct or void a mistaken sale, payment, or check-in, recording the original values, who made the change, and when, and the correction carries through to stock counts, that day's already-used status, the daily report, and insights.
-- R42. The door tablet runs in a scan-only mode, set up and revocable by the owner, that can submit scans and show results but cannot open member records, payments, sales, or staff screens.
+- R42. The door tablet runs in a scan-only mode, set up and revocable by the owner, that can submit scans and self-service day-pass requests (R65) and show their results but cannot open member records, payments, sales, receipts, or staff screens.
 - R45. At a closing time the owner sets, the system prints a list of active members and their expiry dates, which staff use to check members in by name during a power outage.
 - R46. After a power outage, staff can enter paper-logged check-ins, payments, and sales with their original times, and each entry is marked as entered after the outage with the staff account that entered it.
 - R48. A record entered after an outage counts at its original time for renewal dating (R11) and the once-per-day rule (R15), and staff can back-enter only the last 24 hours, with anything older requiring the owner.
@@ -136,7 +137,8 @@ flowchart TB
 
 **Walk-ins**
 
-- R19. A walk-in pays at the desk before using the gym, and the recorded payment produces a one-day QR pass as a printed slip or an image on the customer's phone.
+- R19. A walk-in pays before using the gym, at the desk or through an approved self-service request (R65), and the recorded payment produces a one-day QR pass as a printed slip or an image on the customer's phone.
+- R65. A walk-in paying by GCash or Maya can request a day pass on the door tablet: the tablet shows the day-pass price, takes the e-wallet reference number and a photo of the receipt on the customer's phone, and sends the request to the desk. Staff approve or reject it; approving records the payment under the approving staff account and issues the pass, which the tablet then shows. A request left unanswered for 15 minutes expires, and a request with a reference number already on file is refused before it reaches the desk.
 - R20. A day pass is accepted at the door once, only on the day it was bought, and staff can re-admit its holder at the desk later that same day.
 - R21. The daily report lists each walk-in's day-pass payment and door entry so staff and the owner can track walk-in payments.
 
@@ -154,6 +156,8 @@ flowchart TB
 - R27. Every payment records its method, cash or e-wallet (GCash or Maya), and the staff account that entered it, and an e-wallet payment requires a reference number that is not already on file.
 - R28. The daily report shows sales split into cash and e-wallet, membership and day-pass income, product and shake sales, check-in counts, the walk-in payments and entries from R21, members expiring soon, low-stock items, each e-wallet payment with its reference number and the staff account that entered it, each desk check-in with the staff account that made it and any door rejection it overrode, and each record entered after an outage.
 - R61. When a correction or after-outage entry changes an earlier day, that day's report recalculates and marks that it changed after closing.
+- R64. Staff can attach a photo of the customer's receipt to any e-wallet payment, a self-service payment always has one, and the owner and staff can open it from the payment and the daily report. Receipt photos stay on the gym PC, never reach the online copy, and are deleted after a number of days the owner sets.
+- R66. Every request that waits for staff approval appears in one pending-approvals list on the desk screen, with a count in the menu and a sound when a new one arrives, and each approval or rejection records the staff account that made it. Self-service day passes (R65) are the first kind of request.
 
 **Owner insights (runs offline)**
 
@@ -186,7 +190,7 @@ flowchart TB
 
 **Build order**
 
-- R39. The core (R1 through R28, plus R41, R42, R44, and R45 through R63) is finished and tested before any extra starts.
+- R39. The core (R1 through R28, plus R41, R42, R44, and R45 through R63) is finished and tested before any extra starts. R64, R65, and R66 were added after the version 1 release and are built as U23 and U24.
 - R40. Extras are built in this order and cut from the end if the semester runs short: owner insights R29 to R33, then cloud backup R34 with the owner half of R43, then owner view from home R35 and R36, then member logins R37 with the member half of R43, then expiry reminders R38.
 
 ### Key Flows
@@ -233,6 +237,12 @@ flowchart TB
   - **Steps:** The owner opens the setup screen on the gym PC, creates the owner account, and keeps the printed recovery code; the owner adds staff accounts; the owner pairs the door tablet with a one-time code.
   - **Outcome:** Staff can sign in, and the door tablet's scans are accepted.
   - **Covered by:** R3, R49, R50, R51, R54
+- F8. Self-service walk-in visit
+  - **Trigger:** A non-member at the door wants to pay by GCash or Maya without queueing at the desk.
+  - **Actors:** A4, A5, A2
+  - **Steps:** The walk-in taps "Buy a day pass" on the door tablet and sees the price; they pay to the gym's GCash or Maya QR code posted beside the tablet; they type the reference number and hold their phone's receipt up to the tablet camera; the desk screen chimes and lists the request; staff find the payment in the gym's e-wallet account, open the receipt photo, and approve; the tablet shows the day pass, and the walk-in scans it to enter.
+  - **Outcome:** The walk-in gets a pass only after staff confirm the payment, and the payment, the receipt, the approving staff account, and the entry all appear in the daily report.
+  - **Covered by:** R19, R20, R21, R64, R65, R66
 
 ### Acceptance Examples
 
@@ -252,6 +262,9 @@ flowchart TB
 - AE14. **Covers R55.** **Given** a Monthly membership that expires on January 31, 2027, **when** the member renews on January 30, **then** the new expiry is February 28, 2027.
 - AE15. **Covers R57.** **Given** an active member not yet checked in today, **when** the door tablet and the desk check them in at the same moment, **then** only one check-in is accepted and the other is rejected as already used today.
 - AE16. **Covers R55.** **Given** a Monthly membership whose January 31, 2027 expiry was renewed on time to February 28, 2027, **when** the member renews again on February 27, **then** the new expiry is March 31, 2027.
+- AE17. **Covers R65, R66.** **Given** a walk-in submits a self-service request at 6:00 PM, **when** staff approve it at 6:02 PM, **then** the tablet shows a day pass, the payment is recorded under the approving staff account with its receipt photo, and the pass's first scan is accepted.
+- AE18. **Covers R65.** **Given** a self-service request submitted at 6:00 PM, **when** no one answers it by 6:15 PM, **then** it expires, no payment or pass exists, and the tablet tells the walk-in to see the desk.
+- AE19. **Covers R65.** **Given** a GCash reference number already recorded on a payment, **when** a walk-in enters it on the door tablet, **then** the request is refused before it reaches the desk.
 
 ### Scope Boundaries
 
@@ -259,7 +272,8 @@ flowchart TB
 
 - Trainer accounts, client assignment, and paid personal-training sessions.
 - Visit-count packs (for example 12 visits within 2 months).
-- Automatic confirmation of GCash or Maya payments through a payment provider.
+- Automatic confirmation of GCash or Maya payments through a payment provider, including a provider's checkout page (considered again in December 2026 and kept deferred: it needs internet, a public address for the gym PC, and a registered business account).
+- Self-service day passes paid in cash, and self-service renewals or sales; R66's approvals list is built so later kinds of request can join it.
 - Door locks or turnstiles controlled by the scanner.
 - Recipe-based deduction of shake ingredients.
 - Editing records from the owner's from-home view.
@@ -273,7 +287,7 @@ flowchart TB
 **Outside this product's identity**
 
 - Coaching tools such as workout plans and progress notes; the product runs the gym's front desk and business, not members' training.
-- Receipts: the system records every sale and payment but does not issue receipts, printed or electronic, because an app receipt is not a BIR official receipt and the semi-manager raised it only as a question (Week 3 interview).
+- Receipts: the system records every sale and payment but does not issue receipts, printed or electronic, because an app receipt is not a BIR official receipt and the semi-manager raised it only as a question (Week 3 interview). Storing a photo of the customer's own e-wallet receipt (R64) is evidence received, not a receipt issued.
 - Barcode or QR scanning of products at the sales screen; staff tap items in a catalog instead (U10).
 - Face recognition at the door, which the team dropped; the photo shown on the door screen (R14) is the anti-sharing check.
 - Other AI features considered and not chosen: logbook-page scanning, an ask-your-gym assistant, and a busy-hours forecast.
@@ -293,6 +307,8 @@ flowchart TB
 - The course mandates no programming language or framework; planning chooses one with the team's skills in mind.
 - The three-member team commits, pulls, and pushes the code themselves; planning should not rely on an automated agent committing code or opening pull requests.
 - Customers send GCash and Maya payments only to an account the owner controls, so the owner can match e-wallet payments against its transaction history. The semi-manager confirmed GCash and Maya as the e-wallets the gym takes (Week 3 interview).
+- For self-service passes (R65), the gym's GCash and Maya QR codes are printed and posted beside the door tablet, and the desk can see incoming payments on the gym's e-wallet phone, which uses its own mobile data, so approvals keep working when the gym's internet is down.
+- Receipt photos (R64) show the customer's name and phone number, so they are personal data under the Data Privacy Act; the gym keeps them only as long as the owner's setting allows, 30 days unless the owner changes it.
 - The gym has, or will get, a printer for the closing-time member list in R45.
 - Report contents in R28 are inferred from the client discussion and have not been confirmed with the owner.
 - The month-end renewal rule in R55 is the team's choice and has not been confirmed with the owner.
@@ -310,6 +326,7 @@ flowchart TB
 - For R38: whether reminders go by SMS, which costs per message, or by email, and how many days before expiry the first one goes out. (U19: email is built and SMS is not; the days before default to 3 and are a host setting. Both are still the owner's to confirm, with the email provider.)
 - Which reports matter most to the owner, to confirm R28 with the client.
 - For R8 and R44: how members carried over from the logbook give their consent, since they were not present at registration; settle with the owner before go-live (U21).
+- For R64 and R65: confirm with the owner and semi-manager that they want self-service passes and receipt photos, the 15-minute request expiry, and the 30-day receipt retention, and who owns U23 and U24 on the team.
 ### Sources
 
 - Team concept paper, "Initial Project Concept: Jeyo's Gym Management System" (Casas, Amatiaga, Maglasang), kept outside the repo: the client discussion problems, the once-per-day QR rule, and the offline check-in requirement.
@@ -320,7 +337,7 @@ flowchart TB
 
 ## Planning Contract
 
-**Product Contract preservation:** changed. R62 (owner erasure of a former member's personal data) was added after the user confirmed it during plan scoping, and R39 now lists it in the core. After the document review, the user decided that members' own phones use only the online service, which reworded R37 and R43, and that monthly renewals return to the original day after a month-end clamp, which extended R55 and added AE16. The Summary gained one sentence on the build approach. KTD12 and KTD13 resolve the former open questions on insight thresholds and online sign-in storage, and a new open question asks how members carried over from the logbook give consent. Every other requirement keeps its meaning and ID.
+**Product Contract preservation:** changed. R62 (owner erasure of a former member's personal data) was added after the user confirmed it during plan scoping, and R39 now lists it in the core. After the document review, the user decided that members' own phones use only the online service, which reworded R37 and R43, and that monthly renewals return to the original day after a month-end clamp, which extended R55 and added AE16. The Summary gained one sentence on the build approach. KTD12 and KTD13 resolve the former open questions on insight thresholds and online sign-in storage, and a new open question asks how members carried over from the logbook give consent. Every other requirement keeps its meaning and ID. In December 2026, after the version 1 release, the user added receipt photos for e-wallet payments (R64), self-service day passes from the door tablet (R65), and a desk approvals list with a sound (R66). That reworded A4, A5, R19, R42, R39, and the walk-in decisions, added F8, AE17 to AE19, KTD21, U23, and U24, and replaced the rule that walk-ins pay only at the desk.
 
 ### Key Technical Decisions
 
@@ -378,6 +395,13 @@ flowchart TB
 - KTD18. **One typed owner settings table, where each module registers its own keys.** It holds the day-pass price (R6), the closing time (R45), the session idle timeout (R52), and the insight thresholds (KTD12). U2 builds it, so no track waits on another for a setting.
 - KTD19. **Payments and back-entries share one entry contract.** Recording a payment runs inside the caller's transaction and takes an entry context: who, the original time, and whether it is a normal or after-outage entry. The R48 window is checked once, in that context. Each owning service (payments, memberships, sales, stock, check-ins, day passes) provides its own void and back-entry operations, built in the unit that owns the service rather than later in U12 or U13. The corrections and outage screens only orchestrate those operations. Governs R27, R41, R46, R48.
 - KTD20. **One client navigation shell and one responsive convention for every screen.** The shell built in U3 fixes the owner and staff screen groups, so each track adds its screens into a known place: one entry each in `SCREENS` in `packages/client/src/app/screens.tsx`, in the "desk" group (owner and staff) or the "owner" group, from which both the menu and the routes are built. Below 640 pixels wide, dense screens such as the daily report, corrections, and sales stack their sections and collapse them instead of showing wide tables. The client switches screens with React Router (`react-router`) in its declarative mode: `<BrowserRouter>` around the app and `<Routes>` in the shell, so each screen has its own address and the browser's back button works. (Added in U3d: chosen over about 40 lines of our own code on the browser's History API, since later units add many screens with addresses like `/members/42`.) Governs R2.
+- KTD21. **Receipt photos are stored like member photos, and approval requests ride the existing desk feed.**
+  - A receipt photo goes through the U4b pipeline: size cap, real file type checked from its content, re-encoded by `sharp` with no metadata, saved under a server-generated name in a `receipts/` folder in the data folder, and served only through a guarded owner and staff route (KTD2, KTD6). U16 never uploads that folder, and a daily job deletes photos older than the owner's retention setting (KTD18), recording the deletion in the audit log.
+  - The door tablet takes the receipt photo with the camera it already uses for scanning, so customers' phones never join the gym Wi-Fi or meet the gym's certificate.
+  - Approval requests live in one `approval_requests` table with a `kind` column, a status (waiting, approved, rejected, expired), and the deciding staff account. The desk feed (KTD10) sends a new event type for each new or decided request, the desk plays its sound with the Web Audio API, so no sound file is committed (CI blocks binary files), and the menu shows the waiting count.
+  - Approving runs U9's `sellDayPass` inside the same transaction as the status change, with the approving staff account in the entry context, so two desks approving at once give one pass and one payment, and the reference number's unique index still decides.
+
+  Governs R64, R65, R66.
 
 ### High-Level Technical Design
 
@@ -508,6 +532,7 @@ ops/                             install, device setup, update, power-cut, backu
 4. **Convergence, once U7, U9, and U10 have landed:** U11 daily report and U13 outage support, then U12 corrections, U20 releases and system status, and the rest of U14. Each track finishes its report section query and back-entry operation before this step starts.
 5. **Go-live at the gym:** U21, once U20 is in.
 6. **Extras in the R40 cut order:** U15 starts as soon as the core units merge and runs alongside U21, so the graded insight feature does not wait on the gym's go-live date, then U16, U17, U18, U19.
+7. **Version 2 additions:** U23, then U24, which builds on U23's receipt photos.
 
 ### Risks & Dependencies
 
@@ -611,6 +636,8 @@ ops/                             install, device setup, update, power-cut, backu
 | U20 | Releases, migrations, and system status | `packages/server/src/release/`, `ops/UPDATE-AND-ROLLBACK.md` | U2, U3, U11 |
 | U21 | Go-live, member import, and handover | `ops/GO-LIVE.md`, `ops/HANDOVER.md` | U7, U14, U20 |
 | U22 | Door scan page and end-to-end scan test | `packages/client/src/door/`, `e2e/door-scan.spec.ts` | U5, U14 |
+| U23 | Receipt photos on e-wallet payments | `packages/server/src/payments/receipts.ts` | U6, U11 |
+| U24 | Self-service day passes and desk approvals | `packages/server/src/approvals/`, `packages/client/src/door/BuyDayPass.tsx` | U9, U22, U23 |
 
 ```mermaid
 flowchart TB
@@ -649,6 +676,11 @@ flowchart TB
   U11 --> U17["U17 Owner view from home"]
   U17 --> U18["U18 Member logins"]
   U17 --> U19["U19 Reminders"]
+  U6 --> U23["U23 Receipt photos"]
+  U11 --> U23
+  U9 --> U24["U24 Self-service passes and approvals"]
+  U22 --> U24
+  U23 --> U24
 ```
 
 ### U1. Workspace scaffold and pull request checks
@@ -1186,6 +1218,48 @@ flowchart TB
   - A result, including the member's photo, clears from the door screen 5 seconds after it appears.
   - End to end, the fake camera plays a member QR video, the door page shows the acceptance, and the desk page shows the event. (U22: the Playwright run has only the built client and no gym PC server, so Playwright answers the door's two `/api` requests itself, and the desk half is not covered yet; it needs an end-to-end setup that starts the real server. The fake video is made from code with `uqr` when the tests start, so no picture file is committed. The tests use full Chromium in headless mode, because the smaller headless-only build has no camera, even a fake one. One test reads the card through the fake camera, sees one scan sent while the card stays in view, sees the result clear after 5 seconds, and checks that every file, the reader's `.wasm` included, came from the page's own server; on Windows Chromium has no built-in detector, so this runs the polyfill. The other blocks the camera and checks that typed input from a scanner still checks people in.)
 - **Verification:** On the gym network, the real tablet scans a printed card with no certificate warning, the desk screen updates within about two seconds, and a second scan is rejected, including once with the router's internet connection unplugged.
+
+### U23. Receipt photos on e-wallet payments
+
+- **Goal:** Staff can attach a photo of the customer's GCash or Maya receipt to any e-wallet payment, and the owner can open it during the end-of-day check.
+- **Requirements:** R64.
+- **Dependencies:** U6, U11.
+- **Files:** `packages/server/src/payments/receipts.ts`, `packages/server/src/payments/receipts.routes.ts`, `packages/server/src/payments/receipt-cleanup.ts`, `packages/client/src/desk/ReceiptPhoto.tsx`, `packages/server/src/payments/receipts.test.ts`, `packages/server/src/payments/receipt-cleanup.test.ts`, `packages/client/src/desk/ReceiptPhoto.test.tsx`
+- **Approach:**
+  1. Add one migration with a receipt file name column on payments, and register the retention setting in days, 30 at first (KTD18).
+  2. Accept a receipt for a non-voided e-wallet payment through the KTD21 pipeline, reusing U4b's photo code rather than copying it, and refuse one for a cash payment. Replacing a receipt keeps an audit row with both file names.
+  3. Serve the receipt through an owner and staff route, and link it from the Renew, Sell day pass, and Sales screens after saving, and from the daily report's e-wallet list (R28). As with member photos, the payment is saved first and the photo added after, so a refused photo never undoes a sale.
+  4. Delete receipts older than the retention setting once a day and when the server starts, with an audit row for each.
+- **Test scenarios:**
+  - A GCash payment accepts a JPEG receipt, and the stored file has no GPS metadata.
+  - A receipt for a cash payment is refused, and so is a renamed executable.
+  - A door device or signed-out request for a receipt is refused.
+  - With retention at 30 days, a 31-day-old receipt is deleted and a 29-day-old one stays, and the payment itself is unchanged.
+  - The receipts folder is not in the list of files U16 uploads.
+- **Verification:** A staff member records a GCash renewal, photographs the receipt, and the owner opens it from that day's report.
+
+### U24. Self-service day passes and desk approvals
+
+- **Goal:** A walk-in paying by GCash or Maya requests a day pass on the door tablet, and staff approve it from a pending list that chimes on the desk.
+- **Requirements:** R19, R42, R65, R66; F8; AE17, AE18, AE19.
+- **Dependencies:** U9, U22, U23.
+- **Files:** `packages/server/src/approvals/approvals.service.ts`, `packages/server/src/approvals/approvals.routes.ts`, `packages/server/src/approvals/day-pass-requests.ts`, `packages/server/src/events/desk-feed.ts`, `packages/client/src/door/BuyDayPass.tsx`, `packages/client/src/desk/Approvals.tsx`, `packages/client/src/desk/chime.ts`, `packages/server/src/approvals/approvals.service.test.ts`, `packages/server/src/approvals/approvals.routes.test.ts`, `packages/client/src/door/BuyDayPass.test.tsx`, `packages/client/src/desk/Approvals.test.tsx`
+- **Approach:**
+  1. Add one migration with the `approval_requests` table from KTD21, holding the kind, status, method, reference number, receipt file name, requesting device, deciding staff account, and the time columns.
+  2. Add door routes, declared `allow("door")` and rate-limited per tablet: one creates a request with method, reference, and receipt photo, refusing a reference already on file or already waiting (AE19); one lets the tablet read only its own request's status and, once approved, its pass QR. Update the permission matrix so the door still reaches nothing else (R42).
+  3. Add owner and staff routes to list waiting requests, open a request's receipt, approve, and reject with a reason. Approving changes the status and runs `sellDayPass` with the U23 receipt in one transaction (KTD21); a request already decided or expired is refused.
+  4. Expire waiting requests after 15 minutes, checked whenever requests are read and once a minute (AE18).
+  5. Send new and decided requests over the desk feed, add the "Approvals" desk screen and the waiting count in the menu, and play the chime with the Web Audio API.
+  6. Add "Buy a day pass" to the door scan page: show the price, take the method and reference, photograph the receipt, then wait for the answer and show the pass, a rejection reason, or "Please see the front desk". Return to scanning after the pass has been shown for 60 seconds, so the next person never sees it.
+- **Test scenarios:**
+  - Covers AE17. An approved request creates one payment under the approving staff account with its receipt, the tablet gets the pass, and the pass's first scan is accepted.
+  - Covers AE18. A request unanswered for 15 minutes expires, and approving it afterward is refused.
+  - Covers AE19. A request with a reference number already on file is refused at the tablet.
+  - Two desks approving the same request at the same moment give one payment and one pass.
+  - A rejected request creates no payment and shows the reason on the tablet.
+  - A tablet cannot read another tablet's request or any receipt, and a staff request to the door routes is refused.
+  - The desk feed delivers a new request to a signed-in desk within about two seconds, and a desk that reconnects receives requests it missed.
+- **Verification:** On the gym network, a teammate requests a pass on the real tablet with a test GCash transfer and a receipt photo, the desk chimes, staff approve it, and the tablet shows a pass that scans in.
 
 ---
 
