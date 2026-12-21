@@ -6,17 +6,17 @@
 // receipts never leave the gym PC, and the pre-update copy (U20) copies the whole photos folder,
 // so a rolled-back update keeps them.
 import { randomBytes } from "node:crypto";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { payments } from "@jeyos/domain";
-import { eq } from "drizzle-orm";
+import { and, eq, isNotNull, lt } from "drizzle-orm";
 import { z } from "zod";
 
 import { writeAudit } from "../audit/audit-log.ts";
 import type { SignedIn } from "../auth/sessions.ts";
 import type { GymDatabase } from "../db/client.ts";
-import { registerSetting } from "../settings/settings.ts";
+import { readSetting, registerSetting } from "../settings/settings.ts";
 
 // ponytail: 30 days is a placeholder until the owner confirms it (plan, Outstanding Questions).
 // At least 1 day, so the owner can still check today's receipts at closing; at most a year
@@ -120,4 +120,46 @@ export function receiptPath(gym: GymDatabase, photosDir: string, paymentId: numb
     return null;
   }
   return join(receiptsFolder(photosDir), payment.receiptFileName);
+}
+
+// The names saveReceipt makes. The cleanup deletes nothing else that ends up in the folder
+const RECEIPT_FILE = /^\d+-[0-9a-f]{32}\.jpg$/;
+
+/**
+ * Deletes the receipt photos of payments entered more than receiptRetentionDays ago, voided ones
+ * too, and leaves the payments themselves as they were (R64). Returns how many files it deleted.
+ *
+ * Age counts from when the payment was entered, not when it happened, so a receipt added to an
+ * old paper-log payment (U13) isn't deleted within the hour. The rows let go of their files first;
+ * then every receipt file no row points at is deleted. That also removes a file left behind by a
+ * power cut, or one Windows had locked during the last run.
+ *
+ * No audit row: nobody acted, so there is no account to name, and a `correct` row would mark each
+ * month-old report as changed after closing (R61). index.ts logs the count instead.
+ */
+export function deleteExpiredReceipts(gym: GymDatabase, photosDir: string, now: Date): number {
+  const days = readSetting(gym, receiptRetentionDays);
+  const cutoff = new Date(now.getTime() - days * 24 * 60 * 60 * 1000).toISOString();
+  gym
+    .update(payments)
+    .set({ receiptFileName: null })
+    .where(and(isNotNull(payments.receiptFileName), lt(payments.enteredAt, cutoff)))
+    .run();
+  const folder = receiptsFolder(photosDir);
+  if (!existsSync(folder)) {
+    return 0;
+  }
+  const kept = new Set(
+    gym
+      .select({ name: payments.receiptFileName })
+      .from(payments)
+      .where(isNotNull(payments.receiptFileName))
+      .all()
+      .map(({ name }) => name),
+  );
+  const expired = readdirSync(folder).filter((name) => RECEIPT_FILE.test(name) && !kept.has(name));
+  for (const name of expired) {
+    rmSync(join(folder, name), { force: true });
+  }
+  return expired.length;
 }

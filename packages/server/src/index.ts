@@ -15,6 +15,7 @@ import { openGymDatabase, openLocalOnlyDatabase } from "./db/client.ts";
 import { createHttpsServer } from "./https.ts";
 import { demoDatabase } from "./insights/demo-data.ts";
 import { folderFor } from "./members/photos.ts";
+import { deleteExpiredReceipts } from "./payments/receipts.ts";
 import { removeExpiredCopies } from "./release/pre-update-copy.ts";
 
 const config = readConfig(process.env);
@@ -35,6 +36,22 @@ const removeOldCopies = () => {
 };
 removeOldCopies();
 setInterval(removeOldCopies, 60 * 60 * 1000);
+
+// Receipt photos show a customer's name and phone number, so each goes once it passes the
+// retention setting (R64). A file Windows has locked must not stop the server: the next run
+// deletes it
+const removeOldReceipts = () => {
+  try {
+    const deleted = deleteExpiredReceipts(db, config.photosDir, new Date());
+    if (deleted > 0) {
+      console.log(`Deleted ${deleted} receipt photos past the retention setting or left unused`);
+    }
+  } catch (error) {
+    console.error("Couldn't delete old receipt photos; trying again in an hour", error);
+  }
+};
+removeOldReceipts();
+setInterval(removeOldReceipts, 60 * 60 * 1000);
 
 // The online extras (KTD13). The bucket keys live in backup.env in the locked data folder, never
 // in the repo or the service settings. Without the file the gym runs as before
