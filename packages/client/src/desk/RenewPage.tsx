@@ -19,6 +19,7 @@ import {
   longDate,
 } from "../forms.tsx";
 import type { FieldErrors } from "../forms.tsx";
+import { ReceiptPhoto } from "./ReceiptPhoto.tsx";
 
 // What POST /api/outage/renewals/preview answers: the paper renewal's effect before it is saved
 interface Preview {
@@ -130,7 +131,8 @@ function RenewForm({
   const [referenceNumber, setReferenceNumber] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [renewedTo, setRenewedTo] = useState<string | null>(null);
+  // The new expiry and the payment's id, for the receipt photo (U23)
+  const [renewed, setRenewed] = useState<{ expiresOn: string; paymentId: number } | null>(null);
   const [busy, setBusy] = useState(false);
   // After a power cut: the paper log's time, and what saving would do, shown before saving
   const [paperTime, setPaperTime] = useState("");
@@ -168,12 +170,12 @@ function RenewForm({
         );
         return;
       }
-      const { expiresOn } = await api<{ expiresOn: string }>(
+      const { expiresOn, paymentId } = await api<{ expiresOn: string; paymentId: number }>(
         afterOutage ? "/outage/renewals" : "/renewals",
         { method: "POST", body: parsed.data, userStarted: true },
       );
       setPreview(null);
-      setRenewedTo(expiresOn);
+      setRenewed({ expiresOn, paymentId });
     } catch (failure) {
       setPreview(null);
       setFieldErrors(
@@ -230,12 +232,13 @@ function RenewForm({
     );
   }
 
-  if (renewedTo !== null) {
+  if (renewed !== null) {
     return (
       <>
         <p role="status">
-          Renewed. {member.name} is active through {longDate(renewedTo)}.
+          Renewed. {member.name} is active through {longDate(renewed.expiresOn)}.
         </p>
+        <ReceiptPhoto paymentId={renewed.paymentId} method={method} />
         <p>
           {afterOutage ? (
             <Link to="/desk/paper-log">Next line of the paper log</Link>

@@ -71,7 +71,12 @@ export interface DailyReport {
     enteredDoorAt: string | null;
     readmissions: { occurredAt: string; enteredByName: string | null }[];
   })[];
-  eWalletPayments: (PaidRow & { id: number; kind: "membership" | "day_pass" | "sale" })[];
+  // hasReceipt: staff saved a photo of the e-wallet receipt (R64, U23)
+  eWalletPayments: (PaidRow & {
+    id: number;
+    kind: "membership" | "day_pass" | "sale";
+    hasReceipt: boolean;
+  })[];
   afterOutage: {
     record: "check_in" | "renewal" | "day_pass" | "sale";
     id: number;
@@ -292,6 +297,18 @@ function Report({ report }: { report: DailyReport }) {
                 {formatCentavos(payment.amountCentavos)}, {paidHow(payment)}, by{" "}
                 {payment.enteredByName}
                 {outage(payment.entryMode)}
+                {payment.hasReceipt && (
+                  <>
+                    {" "}
+                    <a
+                      href={`/api/payments/${String(payment.id)}/receipt`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Receipt
+                    </a>
+                  </>
+                )}
               </li>
             ))}
           </Rows>

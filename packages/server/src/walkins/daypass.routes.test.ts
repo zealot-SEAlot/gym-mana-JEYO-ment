@@ -84,7 +84,12 @@ describe("day-pass routes", () => {
     );
     expect(sold.status).toBe(201);
     const today = manilaDate(new Date());
-    expect(await sold.json()).toEqual({ id: 1, validOn: today, amountCentavos: 8000 });
+    expect(await sold.json()).toEqual({
+      id: 1,
+      paymentId: 1,
+      validOn: today,
+      amountCentavos: 8000,
+    });
 
     // The slip's QR code, drawn by the server; the token is never sent as text
     const qr = await fetch(`${baseUrl}/api/day-passes/1/qr.svg`, { headers: staff });

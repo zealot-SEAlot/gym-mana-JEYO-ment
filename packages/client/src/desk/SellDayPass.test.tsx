@@ -105,3 +105,24 @@ describe("SellDayPass", () => {
     );
   });
 });
+
+describe("SellDayPass receipt photo", () => {
+  it("offers a receipt photo after a GCash pass, and none after a cash one", async () => {
+    serve({ ...PRICE, "POST /api/day-passes": json(201, { ...SOLD, paymentId: 12 }) });
+    render(<SellDayPass />);
+    await screen.findByText(/Price:/);
+
+    payBy("gcash");
+    fireEvent.change(screen.getByRole("textbox", { name: "Reference number" }), {
+      target: { value: "1023 456 789" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sell day pass" }));
+
+    expect(await screen.findByRole("heading", { name: "Receipt photo (optional)" })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Sell another day pass" }));
+    await screen.findByText(/Price:/);
+    fireEvent.click(screen.getByRole("button", { name: "Sell day pass" }));
+    await screen.findByRole("button", { name: "Sell another day pass" });
+    expect(screen.queryByRole("heading", { name: "Receipt photo (optional)" })).toBeNull();
+  });
+});

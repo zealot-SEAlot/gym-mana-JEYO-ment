@@ -45,7 +45,7 @@ describe("day passes", () => {
   it("sells a pass at the owner's price, with its payment under Lee's name, good for that Manila day (R19)", () => {
     const sold = sell();
 
-    expect(sold).toEqual({ id: 1, validOn: "2026-09-15", amountCentavos: 8000 });
+    expect(sold).toEqual({ id: 1, paymentId: 1, validOn: "2026-09-15", amountCentavos: 8000 });
     expect(
       rows("SELECT kind, amount_centavos, method, entered_by_name, manila_date FROM payments"),
     ).toEqual([

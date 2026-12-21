@@ -5,6 +5,7 @@ import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { GYM_MIGRATIONS, LOCAL_ONLY_MIGRATIONS } from "../db/client.ts";
+import type { GymDatabase } from "../db/client.ts";
 import type { MigrationFolders } from "./pre-update-copy.ts";
 
 interface Journal {
@@ -35,6 +36,27 @@ export function previousRelease(root: string): MigrationFolders {
     gym: changedCopy(GYM_MIGRATIONS, join(root, "previous-gym"), {}),
     localOnly: changedCopy(LOCAL_ONLY_MIGRATIONS, join(root, "previous-local-only"), {}),
   };
+}
+
+/**
+ * Takes a gym file filled by this release back to the previous release's tables, rows kept, so an
+ * upgrade test runs the newest migration over real rows. This release's code can't fill a file
+ * that lacks the newest columns, because Drizzle names every column when it inserts.
+ * A new gym migration must replace both the name and the SQL here with its own.
+ */
+export function undoNewestGymMigration(gym: GymDatabase): void {
+  const journal = JSON.parse(
+    readFileSync(join(GYM_MIGRATIONS, "meta", "_journal.json"), "utf8"),
+  ) as Journal;
+  const newest = journal.entries.at(-1)?.tag;
+  if (newest !== "0007_receipt_photos") {
+    throw new Error(`undoNewestGymMigration must undo ${String(newest)}: write its SQL here`);
+  }
+  gym.$client.exec(`
+    ALTER TABLE payments DROP COLUMN receipt_file_name;
+    DELETE FROM __drizzle_migrations
+      WHERE created_at = (SELECT max(created_at) FROM __drizzle_migrations);
+  `);
 }
 
 /** This release's folders plus one more gym migration, made of the statements in sql. */

@@ -246,6 +246,7 @@ describe("payments", () => {
         entryMode: "normal",
         voided: false,
         enteredByName: "Lee",
+        hasReceipt: false,
       },
       {
         id: second,
@@ -257,6 +258,7 @@ describe("payments", () => {
         entryMode: "normal",
         voided: true,
         enteredByName: "Lee",
+        hasReceipt: false,
       },
     ]);
     expect(paymentsOn(gym, "2026-11-23")).toHaveLength(1);

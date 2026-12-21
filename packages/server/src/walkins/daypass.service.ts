@@ -19,6 +19,8 @@ import { readSetting } from "../settings/settings.ts";
 /** A sold pass: its id for the slip's QR picture, and the one day it is good for. */
 export interface SoldDayPass {
   id: number;
+  // For the receipt photo (U23)
+  paymentId: number;
   validOn: string;
   amountCentavos: number;
 }
@@ -59,7 +61,7 @@ export function sellDayPass(
       rowId: id,
       after: { paymentId },
     });
-    return { id, validOn: columns.manilaDate, amountCentavos };
+    return { id, paymentId, validOn: columns.manilaDate, amountCentavos };
   });
 }
 

@@ -24,7 +24,8 @@ import type { EntryContext } from "../payments/entry-context.ts";
 import { recordPayment, voidPayment } from "../payments/payments.service.ts";
 
 /**
- * Renews a member on a plan and returns the new renewal's id and the member's new expiry (R11).
+ * Renews a member on a plan and returns the new renewal's id, its payment's id (for the receipt
+ * photo, U23), and the member's new expiry (R11).
  * The payment and the renewal save in one transaction, or neither does (KTD19). The amount is the
  * plan's price now, and the renewal copies the plan's length, unit, and price, so a later change
  * to the plan leaves this renewal as it was (R7). A normal context renews now; an after-outage one
@@ -37,7 +38,7 @@ export function renewMember(
   gym: GymDatabase,
   context: EntryContext,
   renewal: { memberId: number; planId: number } & Payment,
-): { renewalId: number; expiresOn: string | null } {
+): { renewalId: number; paymentId: number; expiresOn: string | null } {
   return gym.transaction(() => {
     const member = gym
       .select({ id: members.id })
@@ -75,7 +76,7 @@ export function renewMember(
       .get();
     // recordPayment wrote one for the payment; the renewal is its own record (KTD9)
     auditAfterOutageEntry(gym, context, { tableName: "renewals", rowId: id, after: copied });
-    return { renewalId: id, expiresOn: expiryOf(gym, member.id) };
+    return { renewalId: id, paymentId, expiresOn: expiryOf(gym, member.id) };
   });
 }
 

@@ -1,7 +1,7 @@
 // The update sequence from the plan's release diagram (KTD17, U20), on real database files in a
 // temporary data folder: the pre-update copy, the upgrade with its checks and snapshots, the
 // restore, and the 14-day removal. A real second release isn't needed: test-migrations.ts stands
-// in for the previous release (this release's migrations less the newest) and the next one.
+// in for the previous release (a filled file with the newest migration undone) and the next one.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -27,10 +27,10 @@ import {
   restoreCopy,
   takePreUpdateCopy,
 } from "./pre-update-copy.ts";
-import type { DataFiles, MigrationFolders } from "./pre-update-copy.ts";
+import type { DataFiles } from "./pre-update-copy.ts";
 import { databaseSchemaVersion, releaseSchemaVersion } from "./schema-version.ts";
 import { snapshot } from "./snapshot.ts";
-import { nextRelease, previousRelease, THIS_RELEASE_MIGRATIONS } from "./test-migrations.ts";
+import { nextRelease, THIS_RELEASE_MIGRATIONS, undoNewestGymMigration } from "./test-migrations.ts";
 import { upgrade } from "./upgrade.ts";
 
 const OWNER = { accountId: 1, role: "owner", displayName: "Jeyo" } as const;
@@ -76,12 +76,12 @@ describe("releases (KTD17)", () => {
     }
   }
 
-  // A gym that has been running on the release with these migrations: members, a renewal, a day
-  // pass, a check-in, and a photo
-  function runningGym(migrations: MigrationFolders): void {
+  // A gym that has been running on this release: members, a renewal, a day pass, a check-in, and
+  // a photo
+  function runningGym(): void {
     withFiles((gym, localOnly) => {
-      migrate(gym, { migrationsFolder: migrations.gym });
-      migrate(localOnly, { migrationsFolder: migrations.localOnly });
+      migrate(gym, { migrationsFolder: THIS_RELEASE_MIGRATIONS.gym });
+      migrate(localOnly, { migrationsFolder: THIS_RELEASE_MIGRATIONS.localOnly });
       gym.$client.exec(
         "INSERT INTO accounts (id, display_name, sign_in_name, role, password_hash, password_hash_method) VALUES (1, 'Jeyo', 'jeyo', 'owner', 'hash', 'argon2id')",
       );
@@ -115,14 +115,15 @@ describe("releases (KTD17)", () => {
 
   const snapshotNow = () => withFiles((gym) => snapshot(gym, TODAY));
   const gymVersion = () => withFiles((gym) => databaseSchemaVersion(gym.$client));
-  const takeCopy = (migrations: MigrationFolders = THIS_RELEASE_MIGRATIONS) =>
-    takePreUpdateCopy(files, migrations, "0.0.9", NOW);
+  const takeCopy = () => takePreUpdateCopy(files, THIS_RELEASE_MIGRATIONS, "0.0.9", NOW);
 
   it("upgrades a database the previous release built, with every expiry and 90 days of totals unchanged", async () => {
-    const previous = previousRelease(folder);
-    runningGym(previous);
-    // The previous release takes the copy and the before snapshot
-    const copy = await takeCopy(previous);
+    runningGym();
+    // The previous release takes the copy and the before snapshot. Its own code isn't here, so
+    // this release's code does both, before the file goes back to the previous release's tables
+    const copy = await takeCopy();
+    withFiles(undoNewestGymMigration);
+    expect(gymVersion()).toBe(releaseSchemaVersion(THIS_RELEASE_MIGRATIONS.gym) - 1);
 
     // The new release upgrades
     const result = upgrade(files, THIS_RELEASE_MIGRATIONS, []);
@@ -144,7 +145,7 @@ describe("releases (KTD17)", () => {
   });
 
   it("puts everything back when a migration fails midway, leaving the database exactly as it was", async () => {
-    runningGym(THIS_RELEASE_MIGRATIONS);
+    runningGym();
     await takeCopy();
     const before = snapshotNow();
     const next = nextRelease(
@@ -170,7 +171,7 @@ describe("releases (KTD17)", () => {
   });
 
   it("restores the copy when a migration changes a total the release doesn't list", async () => {
-    runningGym(THIS_RELEASE_MIGRATIONS);
+    runningGym();
     await takeCopy();
     // A migration that wrongly adds ₱1 to every day pass
     const next = nextRelease(
@@ -199,7 +200,7 @@ describe("releases (KTD17)", () => {
       );
 
     it("passes when its intended-changes list names the corrected expiry", async () => {
-      runningGym(THIS_RELEASE_MIGRATIONS);
+      runningGym();
       await takeCopy();
 
       const result = upgrade(files, correction(), [
@@ -216,7 +217,7 @@ describe("releases (KTD17)", () => {
     });
 
     it("restores the copy when the same change is missing from the list", async () => {
-      runningGym(THIS_RELEASE_MIGRATIONS);
+      runningGym();
       await takeCopy();
 
       const result = upgrade(files, correction(), []);
@@ -232,7 +233,7 @@ describe("releases (KTD17)", () => {
   });
 
   it("restores a copy taken with the services stopped to identical report totals and photos", async () => {
-    runningGym(THIS_RELEASE_MIGRATIONS);
+    runningGym();
     const copy = await takeCopy();
     // Records entered after the copy, and a photo gone
     withFiles((gym) => sellDayPass(gym, CASH, normalEntry(OWNER, NOW)));
@@ -246,7 +247,7 @@ describe("releases (KTD17)", () => {
   });
 
   it("removes a copy once 14 days have passed since its release was confirmed, and never before", async () => {
-    runningGym(THIS_RELEASE_MIGRATIONS);
+    runningGym();
     const copy = await takeCopy();
     upgrade(files, THIS_RELEASE_MIGRATIONS, []);
 
@@ -269,16 +270,15 @@ describe("releases (KTD17)", () => {
   });
 
   it("takes the before snapshot only from the release that made the database", async () => {
-    runningGym(previousRelease(folder));
+    runningGym();
+    withFiles(undoNewestGymMigration);
 
     // This release's code would compute the before snapshot, which proves nothing
-    await expect(takeCopy(THIS_RELEASE_MIGRATIONS)).rejects.toThrow(
-      "Take the copy from the release that is running now",
-    );
+    await expect(takeCopy()).rejects.toThrow("Take the copy from the release that is running now");
   });
 
   it("refuses to upgrade without a new pre-update copy", async () => {
-    runningGym(THIS_RELEASE_MIGRATIONS);
+    runningGym();
     expect(() => upgrade(files, THIS_RELEASE_MIGRATIONS, [])).toThrow("No new pre-update copy");
 
     await takeCopy();

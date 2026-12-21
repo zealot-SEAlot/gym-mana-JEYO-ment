@@ -93,6 +93,7 @@ describe("sale and stock routes", () => {
       status: 201,
       body: {
         saleId: 1,
+        paymentId: 1,
         totalCentavos: 4500,
         stock: [{ productId: id, name: "Energy drink", stockCount: 5, warning: "low_stock" }],
       },

@@ -92,7 +92,7 @@ export function recordSale(
   gym: GymDatabase,
   context: EntryContext,
   sale: Sale,
-): { saleId: number; totalCentavos: number; stock: StockLevel[] } {
+): { saleId: number; paymentId: number; totalCentavos: number; stock: StockLevel[] } {
   return gym.transaction(() => {
     const lines = sale.lines.map((line) => priced(gym, line));
     const totalCentavos = lines.reduce((sum, line) => sum + line.totalCentavos, 0);
@@ -166,7 +166,7 @@ export function recordSale(
               const stockCount = item.stockCount!;
               return { ...item, stockCount, warning: stockWarning(stockCount, lowStockLevel!) };
             });
-    return { saleId, totalCentavos, stock };
+    return { saleId, paymentId, totalCentavos, stock };
   });
 }
 

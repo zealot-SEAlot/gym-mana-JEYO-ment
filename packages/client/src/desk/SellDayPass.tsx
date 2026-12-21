@@ -20,10 +20,14 @@ import {
 } from "../forms.tsx";
 import type { FieldErrors } from "../forms.tsx";
 import { DayPassSlip } from "../print/DayPassSlip.tsx";
+import { ReceiptPhoto } from "./ReceiptPhoto.tsx";
 
 // What POST /api/day-passes answers
 interface Sold {
   id: number;
+  // For the receipt photo (U23)
+  paymentId: number;
+  method: PaymentMethod;
   validOn: string;
   amountCentavos: number;
 }
@@ -42,6 +46,7 @@ export function SellDayPass({ afterOutage = false }: { afterOutage?: boolean }) 
             Paper day pass for {longDate(sold.validOn)} saved, {formatCentavos(sold.amountCentavos)}
             .
           </p>
+          <ReceiptPhoto paymentId={sold.paymentId} method={sold.method} />
           <button
             type="button"
             onClick={() => {
@@ -59,6 +64,7 @@ export function SellDayPass({ afterOutage = false }: { afterOutage?: boolean }) 
             validOn={sold.validOn}
             amountCentavos={sold.amountCentavos}
           />
+          <ReceiptPhoto paymentId={sold.paymentId} method={sold.method} />
           <button
             type="button"
             onClick={() => {
@@ -116,13 +122,11 @@ function SellForm({ onSold, afterOutage }: { onSold: (sold: Sold) => void; after
     setFieldErrors({});
     setBusy(true);
     try {
-      onSold(
-        await api<Sold>(afterOutage ? "/outage/day-passes" : "/day-passes", {
-          method: "POST",
-          body: parsed.data,
-          userStarted: true,
-        }),
+      const answer = await api<Omit<Sold, "method">>(
+        afterOutage ? "/outage/day-passes" : "/day-passes",
+        { method: "POST", body: parsed.data, userStarted: true },
       );
+      onSold({ ...answer, method });
     } catch (error) {
       if (error instanceof ApiError && error.code === "reference_on_file") {
         setFieldErrors({

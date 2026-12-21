@@ -84,7 +84,7 @@ const BUSY: DailyReport = {
       readmissions: [{ occurredAt: utc("16:00:00"), enteredByName: "Lee" }],
     },
   ],
-  eWalletPayments: [{ ...RENEWAL, id: 2, kind: "membership" }],
+  eWalletPayments: [{ ...RENEWAL, id: 2, kind: "membership", hasReceipt: true }],
   afterOutage: [
     {
       record: "check_in",
@@ -130,8 +130,12 @@ describe("DailyReportPage", () => {
     expect(part("Takings").getByText("₱800.00")).toBeDefined();
     expect(part("Income").getByText("₱80.00")).toBeDefined();
     expect(rowsOf("E-wallet payments")).toEqual([
-      "11:00 AM Renewal, ₱800.00, GCash ref 1023 456 789, by Lee",
+      "11:00 AM Renewal, ₱800.00, GCash ref 1023 456 789, by Lee Receipt",
     ]);
+    // The receipt photo opens from the report for the owner's closing check (R64)
+    expect(screen.getByRole("link", { name: "Receipt" }).getAttribute("href")).toBe(
+      "/api/payments/2/receipt",
+    );
     expect(rowsOf("Desk check-ins")).toEqual([
       "6:01 PM Ana Cruz, by Lee, let in anyway after: Already used today.",
       "2:10 PM Erased member, by Lee (entered after an outage)",

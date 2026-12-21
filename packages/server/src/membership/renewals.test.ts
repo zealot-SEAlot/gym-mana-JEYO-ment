@@ -62,6 +62,7 @@ describe("renewals", () => {
 
     expect(renew(normalEntry(STAFF, at("2026-09-25")))).toEqual({
       renewalId: 1,
+      paymentId: 1,
       expiresOn: "2026-10-30",
     });
     expect(
