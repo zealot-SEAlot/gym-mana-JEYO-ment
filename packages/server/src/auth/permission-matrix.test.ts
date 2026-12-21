@@ -70,6 +70,9 @@ const EXPECTED: Record<string, Access[]> = {
   // Receipt photos show a customer's name and phone number; the door tablet never sees one (R42, R64)
   "POST /api/payments/:id/receipt": ["owner", "staff"],
   "GET /api/payments/:id/receipt": ["owner", "staff"],
+  // How long receipt photos are kept: a smaller number deletes them, so it is the owner's (KTD18)
+  "GET /api/payments/receipt-retention": ["owner"],
+  "PATCH /api/payments/receipt-retention": ["owner"],
   // The one route the door tablet may write to (R42, R54); staff check in at the desk instead
   "POST /api/check-ins/scan": ["door"],
   // Check-in by name and "Check in anyway" are the desk's (R16)

@@ -28,6 +28,7 @@ import { InsightsPage } from "../owner/InsightsPage.tsx";
 import { MemberCodesPage } from "../owner/MemberCodesPage.tsx";
 import { PlansPage } from "../owner/PlansPage.tsx";
 import { ProductsPage } from "../owner/ProductsPage.tsx";
+import { ReceiptRetentionSetting } from "../owner/ReceiptRetentionSetting.tsx";
 import { RestockPage } from "../owner/RestockPage.tsx";
 import { StaffPage } from "../owner/StaffPage.tsx";
 import { SystemStatusPage } from "../owner/SystemStatusPage.tsx";
@@ -164,6 +165,13 @@ export const SCREENS: readonly Screen[] = [
     label: "Closing time",
     group: "owner",
     element: <ClosingTimeSetting />,
+  },
+  // How many days GCash and Maya receipt photos are kept (R64, KTD18, U23)
+  {
+    path: "/owner/receipt-photos",
+    label: "Receipt photos",
+    group: "owner",
+    element: <ReceiptRetentionSetting />,
   },
   // Voids and payment corrections are the owner's alone (R4, R41); also opened from the daily report
   {

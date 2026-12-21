@@ -10,8 +10,8 @@ import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:
 import { join } from "node:path";
 
 import { payments } from "@jeyos/domain";
+import { receiptRetentionSchema } from "@jeyos/shared";
 import { and, eq, isNotNull, lt } from "drizzle-orm";
-import { z } from "zod";
 
 import { writeAudit } from "../audit/audit-log.ts";
 import type { SignedIn } from "../auth/sessions.ts";
@@ -19,10 +19,10 @@ import type { GymDatabase } from "../db/client.ts";
 import { readSetting, registerSetting } from "../settings/settings.ts";
 
 // ponytail: 30 days is a placeholder until the owner confirms it (plan, Outstanding Questions).
-// At least 1 day, so the owner can still check today's receipts at closing; at most a year
+// The owner changes it on the Receipt photos screen
 export const receiptRetentionDays = registerSetting(
   "payments.receiptRetentionDays",
-  z.number().int().min(1).max(365),
+  receiptRetentionSchema.shape.days,
   30,
 );
 

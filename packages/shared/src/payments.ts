@@ -44,3 +44,11 @@ export const paymentSchema = z
   });
 
 export type Payment = z.infer<typeof paymentSchema>;
+
+const RETENTION_DAYS = "Enter a whole number of days from 1 to 365";
+
+// How many days the gym keeps receipt photos (R64, U23), set by the owner. At least 1 day, so
+// today's receipts can still be checked at closing; at most a year
+export const receiptRetentionSchema = z.object({
+  days: z.int(RETENTION_DAYS).min(1, RETENTION_DAYS).max(365, RETENTION_DAYS),
+});

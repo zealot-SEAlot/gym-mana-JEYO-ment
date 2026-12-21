@@ -62,7 +62,13 @@ export {
   paperSaleSchema,
 } from "./outage.ts";
 export { passwordSchema } from "./password.ts";
-export { type Payment, PAYMENT_METHODS, type PaymentMethod, paymentSchema } from "./payments.ts";
+export {
+  type Payment,
+  PAYMENT_METHODS,
+  type PaymentMethod,
+  paymentSchema,
+  receiptRetentionSchema,
+} from "./payments.ts";
 export {
   dayPassPriceSchema,
   type EditPlanForm,

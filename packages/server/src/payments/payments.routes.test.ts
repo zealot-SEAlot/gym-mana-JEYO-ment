@@ -106,6 +106,32 @@ describe("payment routes", () => {
     },
   );
 
+  it("shows and saves how many days receipt photos are kept, refusing a number outside 1 to 365", async () => {
+    // openTestDatabase already holds the owner, account 1
+    const { token, csrfToken } = startSession(gym, 1, new Date());
+    const headers = {
+      Cookie: `__Host-jeyos-session=${token}`,
+      "X-CSRF-Token": csrfToken,
+      "Content-Type": "application/json",
+    };
+    const url = `${baseUrl}/api/payments/receipt-retention`;
+    const save = (days: number) =>
+      fetch(url, { method: "PATCH", headers, body: JSON.stringify({ days }) });
+    const shown = async () => (await fetch(url, { headers })).json();
+
+    expect(await shown()).toEqual({ days: 30 });
+    expect((await save(60)).status).toBe(200);
+    expect(await shown()).toEqual({ days: 60 });
+
+    const refused = await save(0);
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toEqual({
+      error: "invalid_request",
+      details: { fields: { days: ["Enter a whole number of days from 1 to 365"] } },
+    });
+    expect(await shown()).toEqual({ days: 60 });
+  });
+
   describe("receipt photos", () => {
     const pay = (method: "cash" | "gcash") =>
       gym.transaction(() =>

@@ -3,6 +3,7 @@
 // U10) record it together with that, in one transaction (KTD19). The owner's voids come with U12.
 // The receipt photo routes (R64) come with U23.
 import { paymentsOn } from "@jeyos/domain";
+import { receiptRetentionSchema } from "@jeyos/shared";
 import express from "express";
 import type { Router } from "express";
 import { z } from "zod";
@@ -11,8 +12,10 @@ import { allow } from "../auth/guard.ts";
 import { signedInAs } from "../auth/sign-in.ts";
 import type { GymDatabase } from "../db/client.ts";
 import { HttpError } from "../http/errors.ts";
+import { validateBody } from "../http/validate.ts";
 import { PHOTO_MAX_BYTES, preparePhoto } from "../members/photos.ts";
-import { RECEIPT_SIDE, receiptPath, saveReceipt } from "./receipts.ts";
+import { readSetting, writeSetting } from "../settings/settings.ts";
+import { RECEIPT_SIDE, receiptPath, receiptRetentionDays, saveReceipt } from "./receipts.ts";
 
 // ?date=2026-11-24, a Manila date (R55), like every day-based rule reads
 const dayQuery = z.object({ date: z.iso.date("Enter a date like 2026-11-24") });
@@ -20,6 +23,7 @@ const dayQuery = z.object({ date: z.iso.date("Enter a date like 2026-11-24") });
 /**
  * GET /?date=YYYY-MM-DD: that day's payments, with method, reference, and who entered each.
  * POST /:id/receipt and GET /:id/receipt: a GCash or Maya payment's receipt photo (R64).
+ * GET and PATCH /receipt-retention: how many days those photos are kept.
  * photosDir is config.photosDir; receipts live in its receipts folder (receipts.ts).
  */
 export function paymentsRouter(gym: GymDatabase, photosDir: string): Router {
@@ -83,6 +87,22 @@ export function paymentsRouter(gym: GymDatabase, photosDir: string): Router {
       }
     });
   });
+
+  // The owner's alone: a smaller number deletes photos for good at the next hourly run
+  router.get("/receipt-retention", allow("owner"), (_request, response) => {
+    response.json({ days: readSetting(gym, receiptRetentionDays) });
+  });
+
+  router.patch(
+    "/receipt-retention",
+    allow("owner"),
+    validateBody(receiptRetentionSchema),
+    (request, response) => {
+      const form = request.body as z.infer<typeof receiptRetentionSchema>;
+      writeSetting(gym, receiptRetentionDays, form.days, signedInAs(request)!.accountId);
+      response.json(form);
+    },
+  );
 
   return router;
 }
