@@ -41,6 +41,15 @@ export {
   registerMemberSchema,
 } from "./members.ts";
 export { memberAccessCodeSchema, setMemberPasswordSchema } from "./member-login.ts";
+export {
+  APPROVAL_STATUSES,
+  type ApprovalStatus,
+  dayPassRequestSchema,
+  rejectRequestSchema,
+  REQUEST_MINUTES,
+  type RequestAnswer,
+  type WaitingRequest,
+} from "./approvals.ts";
 export { ACCOUNT_ROLES, type AccountRole } from "./roles.ts";
 export {
   type BucketSettings,

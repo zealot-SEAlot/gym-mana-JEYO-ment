@@ -73,7 +73,17 @@ const EXPECTED: Record<string, Access[]> = {
   // How long receipt photos are kept: a smaller number deletes them, so it is the owner's (KTD18)
   "GET /api/payments/receipt-retention": ["owner"],
   "PATCH /api/payments/receipt-retention": ["owner"],
-  // The one route the door tablet may write to (R42, R54); staff check in at the desk instead
+  // The tablet sends a day-pass request and reads only its own answer (R42, R65); the answers, the
+  // list, and the receipt are the desk's (R66)
+  "GET /api/approvals/day-passes/price": ["door"],
+  "POST /api/approvals/day-passes": ["door"],
+  "GET /api/approvals/day-passes/:id": ["door"],
+  "GET /api/approvals/day-passes/:id/qr.svg": ["door"],
+  "GET /api/approvals": ["owner", "staff"],
+  "GET /api/approvals/:id/receipt": ["owner", "staff"],
+  "POST /api/approvals/:id/approve": ["owner", "staff"],
+  "POST /api/approvals/:id/reject": ["owner", "staff"],
+  // Besides its requests, the one route the door tablet may write to (R42, R54); staff check in at the desk instead
   "POST /api/check-ins/scan": ["door"],
   // Check-in by name and "Check in anyway" are the desk's (R16)
   "POST /api/check-ins": ["owner", "staff"],

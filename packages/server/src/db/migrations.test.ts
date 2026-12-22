@@ -166,6 +166,96 @@ describe("migrations", () => {
       expect(() => addPayment(db, "ab12")).not.toThrow();
     });
 
+    describe("approval requests (U24)", () => {
+      let db: Database.Database;
+
+      beforeEach(() => {
+        db = migrated("gym.db", GYM_MIGRATIONS);
+        addStaffAccount(db, "Lee");
+        db.exec(
+          `INSERT INTO devices (id, token_hash, csrf_token, paired_at) VALUES (1, '${"a".repeat(64)}', 'csrf', '2026-12-21T02:00:00.000Z')`,
+        );
+        addPayment(db, "PAID 1");
+        db.exec(
+          `INSERT INTO day_passes (id, occurred_at, entered_at, manila_date, entry_mode, entered_by_account_id, entered_by_name, token, payment_id)
+           VALUES (1, '2026-12-21T02:00:00.000Z', '2026-12-21T02:00:00.000Z', '2026-12-21', 'normal', 1, 'Lee', 'TOKEN', 1)`,
+        );
+      });
+
+      // A waiting request, with any columns changed
+      function addRequest(changes: Record<string, string | number | null> = {}) {
+        const row = {
+          kind: "day_pass",
+          status: "waiting",
+          method: "gcash",
+          reference_number: "AB 12",
+          receipt_file_name: "receipt.jpg",
+          device_id: 1,
+          requested_at: "2026-12-21T10:00:00.000Z",
+          ...changes,
+        };
+        const names = Object.keys(row);
+        db.prepare(
+          `INSERT INTO approval_requests (${names.join(", ")}) VALUES (${names.map((name) => `@${name}`).join(", ")})`,
+        ).run(row);
+      }
+      const DECIDED = {
+        decided_by_account_id: 1,
+        decided_by_name: "Lee",
+        decided_at: "2026-12-21T10:02:00.000Z",
+      };
+
+      it("lets a reference wait once, ignoring spaces and case, and again after an answer", () => {
+        addRequest();
+        expect(() => addRequest({ reference_number: "ab12" })).toThrow(
+          "UNIQUE constraint failed: approval_requests.reference_number_key",
+        );
+
+        db.exec("UPDATE approval_requests SET status = 'expired'");
+        expect(() => addRequest({ reference_number: "ab12" })).not.toThrow();
+      });
+
+      it.each([
+        ["an approval with its pass", { status: "approved", day_pass_id: 1, ...DECIDED }],
+        ["a rejection with a reason", { status: "rejected", rejection_reason: "No", ...DECIDED }],
+        ["an expiry without its photo", { status: "expired", receipt_file_name: null }],
+      ])("takes %s", (_name, changes) => {
+        expect(() => addRequest(changes)).not.toThrow();
+      });
+
+      it.each([
+        ["cash", { method: "cash" }, "method"],
+        ["a blank reference", { reference_number: "  " }, "reference"],
+        ["a waiting request without a photo", { receipt_file_name: null }, "receipt_while_waiting"],
+        ["an unknown status", { status: "lost" }, "answer_matches_status"],
+        ["an approval without a pass", { status: "approved", ...DECIDED }, "answer_matches_status"],
+        [
+          "an approval nobody made",
+          { status: "approved", day_pass_id: 1 },
+          "answer_matches_status",
+        ],
+        [
+          "a rejection without a reason",
+          { status: "rejected", rejection_reason: " ", ...DECIDED },
+          "answer_matches_status",
+        ],
+        ["a waiting request with an answer", DECIDED, "answer_matches_status"],
+      ])("refuses %s", (_name, changes, rule) => {
+        expect(() => addRequest(changes)).toThrow(
+          `CHECK constraint failed: approval_requests_${rule}`,
+        );
+      });
+
+      it("keeps the request but forgets the tablet when the owner revokes it", () => {
+        addRequest();
+        db.exec("DELETE FROM devices");
+
+        expect(db.prepare("SELECT status, device_id FROM approval_requests").all()).toEqual([
+          { status: "waiting", device_id: null },
+        ]);
+      });
+    });
+
     it("keeps the codes on file when U18 rebuilds one_time_codes, and ties member codes to a member", () => {
       // The gym PC as the previous release left it, with the owner's recovery code on file
       const db = migrated("gym.db", previousRelease(folder).gym);

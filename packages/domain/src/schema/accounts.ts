@@ -129,8 +129,9 @@ export const oneTimeCodes = sqliteTable(
 
 // Paired door tablets (R42, R51, KTD5). The door tablet has no account: pairing gives it a random
 // token in an HttpOnly cookie, and only the token's SHA-256 hash is stored, like a session's.
-// Revoking a tablet deletes its row, so its cookie stops working on the next request. Nothing
-// points at this table, so deleting a row never touches the check-ins the tablet made
+// Revoking a tablet deletes its row, so its cookie stops working on the next request. Only
+// approval_requests points at this table, and it lets go of the tablet by itself (U24), so deleting
+// a row never touches the check-ins or day-pass requests the tablet made
 export const devices = sqliteTable(
   "devices",
   {

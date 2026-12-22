@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import express from "express";
 import type { Express } from "express";
 
+import { approvalsRouter } from "./approvals/approvals.routes.ts";
 import { requireCsrfToken } from "./auth/csrf.ts";
 import { devicesRouter, loadDevice } from "./auth/devices.ts";
 import { allow, requireEveryRouteDeclared } from "./auth/guard.ts";
@@ -86,6 +87,7 @@ export function createApp({
   api.use("/payments", paymentsRouter(db, photosDir));
   api.use("/check-ins", checkInsRouter(db, localOnlyDb, photosDir));
   api.use("/day-passes", dayPassesRouter(db));
+  api.use("/approvals", approvalsRouter(db, photosDir));
   api.use("/desk-feed", deskFeedRouter(db, localOnlyDb));
   api.use("/plans", plansRouter(db));
   api.use("/renewals", renewalsRouter(db));

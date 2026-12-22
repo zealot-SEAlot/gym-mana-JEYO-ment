@@ -13,8 +13,8 @@ import { pairedDeviceOf } from "./devices.ts";
 import { signedInAs } from "./sign-in.ts";
 
 /**
- * Who may call a route: an account role, "door" for a paired door tablet (only scan routes say
- * this, R42), or "anyone", which also lets signed-out requests in.
+ * Who may call a route: an account role, "door" for a paired door tablet (only scan and
+ * day-pass request routes say this, R42), or "anyone", which also lets signed-out requests in.
  */
 export type Access = AccountRole | "door" | "anyone";
 

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { readBucketSettings } from "@jeyos/shared";
 
 import { createApp } from "./app.ts";
+import { expireRequests } from "./approvals/approvals.service.ts";
 import { cloudBackupTick, HEARTBEAT_EVERY_MS } from "./backup/heartbeat.ts";
 import { folderStore, s3Store } from "./backup/object-store.ts";
 import { syncPhotos } from "./backup/photo-sync.ts";
@@ -12,6 +13,7 @@ import { loadSigningKey, publish } from "./backup/publish.ts";
 import { LITESTREAM_METRICS_URL, replicationCheck } from "./backup/status.ts";
 import { readConfig } from "./config.ts";
 import { openGymDatabase, openLocalOnlyDatabase } from "./db/client.ts";
+import { notifyDeskFeeds } from "./events/desk-feed.ts";
 import { createHttpsServer } from "./https.ts";
 import { demoDatabase } from "./insights/demo-data.ts";
 import { folderFor } from "./members/photos.ts";
@@ -52,6 +54,13 @@ const removeOldReceipts = () => {
 };
 removeOldReceipts();
 setInterval(removeOldReceipts, 60 * 60 * 1000);
+
+// A day-pass request nobody answered expires after 15 minutes (AE18), and leaves every desk's list
+setInterval(() => {
+  if (expireRequests(db, new Date()) > 0) {
+    notifyDeskFeeds();
+  }
+}, 60 * 1000);
 
 // The online extras (KTD13). The bucket keys live in backup.env in the locked data folder, never
 // in the repo or the service settings. Without the file the gym runs as before

@@ -49,11 +49,11 @@ export function undoNewestGymMigration(gym: GymDatabase): void {
     readFileSync(join(GYM_MIGRATIONS, "meta", "_journal.json"), "utf8"),
   ) as Journal;
   const newest = journal.entries.at(-1)?.tag;
-  if (newest !== "0007_receipt_photos") {
+  if (newest !== "0008_approval_requests") {
     throw new Error(`undoNewestGymMigration must undo ${String(newest)}: write its SQL here`);
   }
   gym.$client.exec(`
-    ALTER TABLE payments DROP COLUMN receipt_file_name;
+    DROP TABLE approval_requests;
     DELETE FROM __drizzle_migrations
       WHERE created_at = (SELECT max(created_at) FROM __drizzle_migrations);
   `);

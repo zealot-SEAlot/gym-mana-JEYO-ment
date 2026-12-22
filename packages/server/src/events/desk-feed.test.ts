@@ -102,7 +102,10 @@ describe("desk feed", () => {
     });
   }
 
-  /** Opens the feed as Lee and returns a reader of its messages, skipping the "still here" lines. */
+  /**
+   * Opens the feed as Lee and returns a reader of its messages, skipping the "still here" lines
+   * and the approvals list every feed starts with, which approvals.routes.test.ts reads.
+   */
   async function openFeed(headers: Record<string, string> = {}, query = "") {
     const controller = new AbortController();
     open.push(controller);
@@ -120,7 +123,7 @@ describe("desk feed", () => {
           buffer = buffer.slice(end + 2);
           const field = (name: string) =>
             lines.find((line) => line.startsWith(`${name}: `))?.slice(name.length + 2);
-          if (field("data") !== undefined) {
+          if (field("data") !== undefined && field("event") !== "approvals") {
             return { event: field("event") ?? "message", id: field("id"), data: field("data")! };
           }
           continue;

@@ -9,7 +9,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { payments } from "@jeyos/domain";
+import { approvalRequests, payments } from "@jeyos/domain";
 import { receiptRetentionSchema } from "@jeyos/shared";
 import { and, eq, isNotNull, lt } from "drizzle-orm";
 
@@ -35,14 +35,31 @@ export function receiptsFolder(photosDir: string): string {
 }
 
 /**
+ * Writes a JPEG from preparePhoto into the receipts folder and returns its new name. The name is
+ * made here, never taken from the upload (KTD2). owner is the payment's id, or "request" for a
+ * self-service request, which has no payment yet (U24).
+ */
+export function writeReceiptFile(photosDir: string, owner: number | "request", jpeg: Buffer) {
+  const folder = receiptsFolder(photosDir);
+  const fileName = `${String(owner)}-${randomBytes(16).toString("hex")}.jpg`;
+  mkdirSync(folder, { recursive: true });
+  // "wx" refuses to overwrite a file, though a random name never repeats in practice
+  writeFileSync(join(folder, fileName), jpeg, { flag: "wx" });
+  return fileName;
+}
+
+export function deleteReceiptFile(photosDir: string, fileName: string): void {
+  rmSync(join(receiptsFolder(photosDir), fileName), { force: true });
+}
+
+/**
  * Saves a JPEG from preparePhoto(upload, RECEIPT_SIDE) as the payment's receipt photo (R64).
  * Only a GCash or Maya payment that isn't voided takes one. The first receipt needs no audit row,
  * like recording the payment itself. Replacing one writes a `correct` audit row with the old and
  * new file names, filed under the payment's day, so a receipt swapped after closing marks that
  * day's report as changed (R61). The old file is deleted once the new one is saved.
  *
- * Like saveMemberPhoto: the file name is made here, never taken from the upload (KTD2), the file
- * is written before the row points at it, so a power cut can leave an extra file but never a
+ * Like saveMemberPhoto, the file is written before the row points at it, so a power cut can leave an extra file but never a
  * missing receipt, and everything is synchronous, so two uploads for one payment can't interleave.
  */
 export function saveReceipt(
@@ -72,12 +89,8 @@ export function saveReceipt(
   if (payment.voided) {
     return "payment_voided";
   }
-  const folder = receiptsFolder(photosDir);
-  const fileName = `${String(paymentId)}-${randomBytes(16).toString("hex")}.jpg`;
   const before = payment.receiptFileName;
-  mkdirSync(folder, { recursive: true });
-  // "wx" refuses to overwrite a file, though a random name never repeats in practice
-  writeFileSync(join(folder, fileName), jpeg, { flag: "wx" });
+  const fileName = writeReceiptFile(photosDir, paymentId, jpeg);
   try {
     gym.transaction(() => {
       gym
@@ -100,11 +113,11 @@ export function saveReceipt(
     });
   } catch (error) {
     // Nothing saved: the payment keeps the receipt it had
-    rmSync(join(folder, fileName), { force: true });
+    deleteReceiptFile(photosDir, fileName);
     throw error;
   }
   if (before !== null) {
-    rmSync(join(folder, before), { force: true });
+    deleteReceiptFile(photosDir, before);
   }
   return "saved";
 }
@@ -122,8 +135,8 @@ export function receiptPath(gym: GymDatabase, photosDir: string, paymentId: numb
   return join(receiptsFolder(photosDir), payment.receiptFileName);
 }
 
-// The names saveReceipt makes. The cleanup deletes nothing else that ends up in the folder
-const RECEIPT_FILE = /^\d+-[0-9a-f]{32}\.jpg$/;
+// The names writeReceiptFile makes. The cleanup deletes nothing else that ends up in the folder
+const RECEIPT_FILE = /^(?:\d+|request)-[0-9a-f]{32}\.jpg$/;
 
 /**
  * Deletes the receipt photos of payments entered more than receiptRetentionDays ago, voided ones
@@ -132,7 +145,8 @@ const RECEIPT_FILE = /^\d+-[0-9a-f]{32}\.jpg$/;
  * Age counts from when the payment was entered, not when it happened, so a receipt added to an
  * old paper-log payment (U13) isn't deleted within the hour. The rows let go of their files first;
  * then every receipt file no row points at is deleted. That also removes a file left behind by a
- * power cut, or one Windows had locked during the last run.
+ * power cut, one Windows had locked during the last run, or the photo of a request that was
+ * rejected or expired (U24). A waiting request still points at its photo, so that one stays.
  *
  * No audit row: nobody acted, so there is no account to name, and a `correct` row would mark each
  * month-old report as changed after closing (R61). index.ts logs the count instead.
@@ -150,12 +164,10 @@ export function deleteExpiredReceipts(gym: GymDatabase, photosDir: string, now: 
     return 0;
   }
   const kept = new Set(
-    gym
-      .select({ name: payments.receiptFileName })
-      .from(payments)
-      .where(isNotNull(payments.receiptFileName))
-      .all()
-      .map(({ name }) => name),
+    [
+      ...gym.select({ name: payments.receiptFileName }).from(payments).all(),
+      ...gym.select({ name: approvalRequests.receiptFileName }).from(approvalRequests).all(),
+    ].map(({ name }) => name),
   );
   const expired = readdirSync(folder).filter((name) => RECEIPT_FILE.test(name) && !kept.has(name));
   for (const name of expired) {

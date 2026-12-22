@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   accounts,
   addOns,
+  approvalRequests,
   auditLog,
   auditPersonalValues,
   carriedOverExpiries,
@@ -58,6 +59,22 @@ describe("database rules", () => {
       checks: ["accounts_role", "accounts_password_hash_method"],
       pointsAt: [],
     });
+  });
+
+  it("approval_requests: one waiting request per reference, and an answer that fits the status", () => {
+    expect(rules(approvalRequests)).toEqual({
+      uniqueIndexes: ["approval_requests_waiting_reference"],
+      checks: [
+        "approval_requests_kind",
+        "approval_requests_method",
+        "approval_requests_reference",
+        "approval_requests_receipt_while_waiting",
+        "approval_requests_answer_matches_status",
+      ],
+      pointsAt: ["devices", "accounts", "day_passes"],
+    });
+    // One request makes one pass
+    expect(isUnique(approvalRequests, "day_pass_id")).toBe(true);
   });
 
   it("plans: unique active names, a price and length that make sense", () => {

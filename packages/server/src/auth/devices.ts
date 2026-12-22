@@ -1,7 +1,7 @@
 // The paired door tablet (R42, R51, R54, KTD5, U3 plan step 4). The tablet has no account. Pairing
 // gives it a random token in an HttpOnly cookie, stored here only as a SHA-256 hash, like a
-// session's. Routes let it in only when they declare allow("door"), which only scan routes do, so
-// the tablet can't open member records, payments, sales, or staff screens (R42).
+// session's. Routes let it in only when they declare allow("door"): scans, and its own day-pass
+// requests (U24). So the tablet can't open member records, payments, sales, or staff screens (R42).
 import { devices, oneTimeCodes } from "@jeyos/domain";
 import { pairDeviceSchema } from "@jeyos/shared";
 import { eq } from "drizzle-orm";

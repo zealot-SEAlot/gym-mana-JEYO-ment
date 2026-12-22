@@ -3,6 +3,9 @@
 // Each event's ID is its door-event ID, so a desk that reconnects says the last one it saw and
 // gets exactly the ones after it, in order. Only owner and staff sessions may listen, and the
 // stream closes as soon as that session ends.
+// The same stream carries an "approvals" event (R66, U24): the whole list of requests still waiting,
+// sent when a desk connects and whenever the list changes. A desk that reconnects gets the current
+// list, so it can't miss a request. It has no ID, so it never moves the door-event numbering.
 import { checkIns, doorEvents, rejections } from "@jeyos/domain";
 import { manilaDate } from "@jeyos/shared";
 import type { DoorEvent } from "@jeyos/shared";
@@ -10,6 +13,7 @@ import { and, eq, gt, max } from "drizzle-orm";
 import express from "express";
 import type { Router } from "express";
 
+import { waitingRequests } from "../approvals/approvals.service.ts";
 import { allow } from "../auth/guard.ts";
 import { stillSignedIn } from "../auth/sign-in.ts";
 import type { GymDatabase, LocalOnlyDatabase } from "../db/client.ts";
@@ -20,10 +24,10 @@ import { findMember } from "../members/members.service.ts";
 // connection from looking dead to the browser
 const SESSION_CHECK_MS = 15_000;
 
-// Every open feed on this server, each waiting to hear "a scan was saved"
+// Every open feed on this server, each waiting to hear that a scan or a request changed
 const listeners = new Set<() => void>();
 
-/** Called by the scan route after each scan is saved, so every open feed sends it. */
+/** Called after a scan is saved or a request is sent or answered, so every open feed sends it. */
 export function notifyDeskFeeds(): void {
   for (const listener of listeners) {
     listener();
@@ -130,9 +134,15 @@ export function deskFeedRouter(gym: GymDatabase, localOnly: LocalOnlyDatabase): 
       stop();
       return false;
     };
+    let lastApprovals = "";
     const sendNew = () => {
       if (!live()) {
         return;
+      }
+      const approvals = JSON.stringify(waitingRequests(gym, new Date()));
+      if (approvals !== lastApprovals) {
+        response.write(`event: approvals\ndata: ${approvals}\n\n`);
+        lastApprovals = approvals;
       }
       for (const event of doorEventsAfter(gym, localOnly, lastSent, manilaDate(new Date()))) {
         // JSON.stringify writes no line breaks, so one data line holds the whole event. The desk
