@@ -25,6 +25,7 @@ import {
   TextField,
 } from "../forms.tsx";
 import type { FieldErrors } from "../forms.tsx";
+import { ReceiptPhoto } from "./ReceiptPhoto.tsx";
 
 // GET /api/sales/catalog
 export interface Product {
@@ -64,8 +65,11 @@ interface FoundMember {
   status: MembershipStatus;
 }
 
-// POST /api/sales answers with each shelf item's new count and warning
+// POST /api/sales answers with each shelf item's new count and warning, and the payment's id for
+// the receipt photo (U23). method is how it was paid, kept here because the form resets to cash
 interface Sold {
+  paymentId: number;
+  method: PaymentMethod;
   totalCentavos: number;
   stock: { productId: number; name: string; stockCount: number; warning: Warning }[];
 }
@@ -164,13 +168,12 @@ export function SalePage({ afterOutage = false }: { afterOutage?: boolean }) {
     setFieldErrors({});
     setBusy(true);
     try {
-      setSold(
-        await api<Sold>(afterOutage ? "/outage/sales" : "/sales", {
-          method: "POST",
-          body: parsed.data,
-          userStarted: true,
-        }),
-      );
+      const answer = await api<Omit<Sold, "method">>(afterOutage ? "/outage/sales" : "/sales", {
+        method: "POST",
+        body: parsed.data,
+        userStarted: true,
+      });
+      setSold({ ...answer, method });
       setLines([]);
       setMethod("cash");
       setReferenceNumber("");
@@ -215,8 +218,11 @@ export function SalePage({ afterOutage = false }: { afterOutage?: boolean }) {
           </>
         )}
       </div>
+      {sold !== null && (
+        <ReceiptPhoto key={sold.paymentId} paymentId={sold.paymentId} method={sold.method} />
+      )}
       {error !== null && <p role="alert">{error}</p>}
-      <div className="sections">
+      <div className="sections sale">
         <section aria-labelledby="sale-items">
           <h2 id="sale-items">Items</h2>
           {catalog === null ? (
@@ -225,32 +231,38 @@ export function SalePage({ afterOutage = false }: { afterOutage?: boolean }) {
             <p>No items yet. The owner adds them on the Products screen.</p>
           ) : (
             <div className="tiles">
-              {catalog.products.map((product) => (
-                <button
-                  key={product.id}
-                  type="button"
-                  className="tile"
-                  onClick={() => {
-                    add(product);
-                  }}
-                >
-                  <strong>{product.name}</strong> {formatCentavos(product.priceCentavos)}
-                  {product.stockCount !== null && product.lowStockLevel !== null && (
-                    <span>
-                      {" "}
-                      ·{" "}
-                      {stockText(
-                        product.stockCount,
-                        stockWarning(product.stockCount, product.lowStockLevel),
-                      )}
-                    </span>
-                  )}
-                </button>
-              ))}
+              {catalog.products.map((product) => {
+                const { stockCount, lowStockLevel } = product;
+                const warning =
+                  stockCount !== null && lowStockLevel !== null
+                    ? stockWarning(stockCount, lowStockLevel)
+                    : null;
+                // Name, big price, then the stock line, stacked as in the design. The tile still
+                // reads "Energy drink ₱45.00 · 6 in stock": the dot is only hidden on screen
+                return (
+                  <button
+                    key={product.id}
+                    type="button"
+                    className="tile"
+                    onClick={() => {
+                      add(product);
+                    }}
+                  >
+                    <strong>{product.name}</strong>{" "}
+                    <span className="tile-price">{formatCentavos(product.priceCentavos)}</span>
+                    {stockCount !== null && lowStockLevel !== null && (
+                      <span className={warning === null ? "tile-stock" : "tile-stock tile-warn"}>
+                        <span className="tile-dot"> · </span>
+                        {stockText(stockCount, warning)}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
           )}
         </section>
-        <section aria-labelledby="sale-lines">
+        <section aria-labelledby="sale-lines" className="sale-panel">
           <h2 id="sale-lines">This sale</h2>
           <form
             onSubmit={(event) => {
@@ -276,7 +288,7 @@ export function SalePage({ afterOutage = false }: { afterOutage?: boolean }) {
                 ))}
               </ul>
             )}
-            <p>
+            <p className="sale-total">
               <strong>Total {formatCentavos(total)}</strong>
             </p>
             <fieldset>
