@@ -2,125 +2,380 @@
  * The one stylesheet for every screen (KTD20). Vite bundles it into a file served from the gym PC,
  * which the content security policy allows; inline <style> tags and style="" attributes it doesn't.
  *
- * The responsive convention: from 640 pixels wide the menu sits on the left of the screen; below
- * that, on phones, it sits above it. Dense screens (daily report, corrections, sales) put each part
- * in a <details> inside a .sections box: side by side on wide screens, stacked and collapsible on
- * phones, instead of a wide table.
+ * The look comes from the gym's own things. Gym yellow with black lettering is the band across the
+ * top, the main button on each screen, and the whole wall behind the sign-in and door screens. The
+ * status colors are the colors of competition plates: green, yellow, red. Headings are wide and
+ * heavy, like the lettering cast on a plate. Everything else stays quiet: white sheets on a pale
+ * floor, no shadows.
+ *
+ * The responsive convention: from 800 pixels wide the menu sits on the left of the screen; below
+ * that a Menu button opens it. Dense screens (daily report, corrections) put each part in a
+ * <details> inside a .sections box: side by side on wide screens, stacked and collapsible on phones,
+ * instead of a wide table.
  */
 
 :root {
-  --text: #1a1a1a;
-  --muted: #5c5c5c;
-  --background: #ffffff;
-  --panel: #f3f4f6;
-  --line: #d4d4d8;
-  --accent: #b91c1c;
-  --error: #b91c1c;
-  /* Status colors (R10). Each sits beside its word, so color never carries status alone */
-  --active: #15803d;
-  --expiring: #b45309;
-  --expired: #b91c1c;
-  font-family: system-ui, sans-serif;
+  --text: #16181b;
+  --muted: #535b63;
+  --floor: #eceff1;
+  --sheet: #ffffff;
+  --line: #d3d9de;
+  /* The edge of a text box: dark enough to find on white */
+  --edge: #87919a;
+  --iron: #16181b;
+  --yellow: #ffc800;
+  --yellow-pressed: #ecb600;
+  --plate-red: #c8102e;
+  --plate-blue: #0057a8;
+  --plate-green: #00793a;
+  /* Pale versions, behind messages */
+  --red-tint: #fdecee;
+  --green-tint: #e4f3ea;
+  --yellow-tint: #fff3c4;
+  --control: 0.5rem;
+  --sheet-radius: 0.75rem;
+  --header: 4rem;
+  font-family: "Archivo Variable", system-ui, sans-serif;
   line-height: 1.5;
   color: var(--text);
-  background: var(--background);
+  background: var(--floor);
+  accent-color: var(--iron);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #f4f4f5;
-    --muted: #a1a1aa;
-    --background: #18181b;
-    --panel: #27272a;
-    --line: #3f3f46;
-    --accent: #f87171;
-    --error: #fca5a5;
-    --active: #4ade80;
-    --expiring: #fbbf24;
-    --expired: #f87171;
-  }
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
 body {
   margin: 0;
 }
 
-/* Forms: one field per row, full width on phones */
-form {
-  display: grid;
-  gap: 0.75rem;
-  max-width: 24rem;
+/* "hidden" wins over any display set below */
+[hidden] {
+  display: none !important;
 }
 
-/* Margins inside a grid don't collapse, so a heading's and a paragraph's margins would add to the
-   gap. The gap alone spaces the rows; the first row keeps its top margin */
-form > * {
-  margin-bottom: 0;
+/* Read out by screen readers, not drawn */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-form > * + * {
-  margin-top: 0;
+/* ---------- Type ---------- */
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0 0 1rem;
+  font-stretch: 112%;
+  font-weight: 750;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+h1 {
+  margin-bottom: 1.5rem;
+  font-size: 2rem;
+  font-stretch: 122%;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+}
+
+h2 {
+  font-size: 1.25rem;
+}
+
+h3,
+h4 {
+  font-size: 1.0625rem;
+}
+
+p {
+  max-width: 44rem;
+  margin: 0 0 1rem;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  color: var(--plate-blue);
+}
+
+/* Blue shows on white, on the floor, and on yellow */
+:focus-visible {
+  outline: 3px solid var(--plate-blue);
+  outline-offset: 2px;
+}
+
+/* ---------- Controls ---------- */
+
+label,
+legend {
+  font-size: 0.9375rem;
+  font-weight: 600;
 }
 
 label {
   display: grid;
-  gap: 0.25rem;
+  gap: 0.375rem;
 }
 
 input,
 select,
 button {
   font: inherit;
-  /* At least 44 pixels tall, so a finger can hit it on a phone */
+  /* At least 44 pixels tall, so a finger can hit it */
   min-height: 2.75rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--control);
+  color: var(--text);
+  background: var(--sheet);
+}
+
+/* Inputs sit inside labels, so they undo the label's weight */
+input,
+select {
+  width: 100%;
+  min-width: 0;
   padding: 0 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 0.375rem;
-  color: inherit;
-  background: var(--background);
+  font-size: 1rem;
+  font-weight: 400;
 }
 
-button {
-  cursor: pointer;
-  background: var(--panel);
+input:focus,
+select:focus {
+  border-color: var(--plate-blue);
 }
 
-button:disabled {
-  cursor: progress;
-  opacity: 0.6;
+input::placeholder {
+  color: var(--muted);
 }
 
 input[aria-invalid="true"] {
-  border-color: var(--error);
+  border-color: var(--plate-red);
+  box-shadow: inset 0 0 0 1px var(--plate-red);
 }
 
-.field-error,
-[role="alert"] {
+input[type="file"] {
+  padding: 0.5rem;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  /* Big enough for a finger, without the text fields' height and padding */
+  width: 1.5rem;
+  height: 1.5rem;
+  min-height: 0;
   margin: 0;
-  color: var(--error);
 }
 
-a {
-  color: var(--accent);
+button {
+  padding: 0 1.125rem;
+  font-weight: 650;
+  cursor: pointer;
 }
 
-:focus-visible {
-  outline: 3px solid var(--accent);
+button:hover {
+  border-color: var(--iron);
+  background: var(--floor);
+}
+
+/* The one main button of a form or a screen */
+.primary,
+form button:not([type="button"], .secondary) {
+  border-color: var(--yellow);
+  color: var(--iron);
+  background: var(--yellow);
+}
+
+.primary:hover,
+form button:not([type="button"], .secondary):hover {
+  border-color: var(--yellow-pressed);
+  background: var(--yellow-pressed);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* ---------- Forms ---------- */
+
+form {
+  display: grid;
+  gap: 1rem;
+  max-width: 30rem;
+}
+
+/* The gap alone spaces the rows */
+form > * {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.field-error {
+  margin: 0.375rem 0 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--plate-red);
+}
+
+fieldset {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  margin-bottom: 0.5rem;
+  padding: 0;
+}
+
+/* A box beside its sentence, not above it */
+.checkbox {
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 0.75rem;
+  font-weight: 400;
+}
+
+/* A short set of choices as side-by-side buttons. Real radio buttons sit under them */
+.choices,
+.sale-panel fieldset {
+  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+  gap: 0.5rem;
+}
+
+.choices label,
+.sale-panel fieldset label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--control);
+  background: var(--sheet);
+}
+
+.choices input,
+.sale-panel fieldset input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* A tick as well as the dark fill, so the choice never depends on color */
+.choices label:has(:checked),
+.sale-panel fieldset label:has(:checked) {
+  border-color: var(--iron);
+  color: #ffffff;
+  background: var(--iron);
+}
+
+.choices label:has(:checked) span::before,
+.sale-panel fieldset label:has(:checked) span::before {
+  content: "\2713  ";
+}
+
+.choices label:has(:focus-visible),
+.sale-panel fieldset label:has(:focus-visible) {
+  outline: 3px solid var(--plate-blue);
   outline-offset: 2px;
 }
 
-/* The sign-in screen and the loading message, before the shell exists */
-body > #root > main,
-.loading {
-  padding: 1rem;
+/* ---------- Messages: the words carry them, the color helps ---------- */
+
+p[role="alert"],
+.shell-main p[role="status"]:not(:empty) {
+  width: fit-content;
+  padding: 0.75rem 1rem;
+  border-radius: var(--control);
+  font-weight: 600;
 }
 
-/* The shell: header across the top, menu on the left, screen on the right */
+p[role="alert"] {
+  color: #930c22;
+  background: var(--red-tint);
+}
+
+.shell-main p[role="status"]:not(:empty) {
+  background: var(--green-tint);
+}
+
+p[role="status"]:empty {
+  margin: 0;
+}
+
+.loading,
+.empty {
+  color: var(--muted);
+}
+
+/* ---------- The wall: sign-in, setup, recovery, and the door tablet ---------- */
+
+:root:has(#root > main) {
+  background: var(--yellow);
+}
+
+#root > main {
+  display: grid;
+  gap: 2rem;
+  max-width: 34rem;
+  min-height: 100vh;
+  align-content: center;
+  margin: 0 auto;
+  padding: 2rem 1.25rem;
+}
+
+#root > main > * {
+  max-width: none;
+  margin: 0;
+}
+
+/* The gym's name, as big as the wall allows */
+#root > main > h1 {
+  font-size: clamp(2.5rem, 11vw, 4rem);
+  font-stretch: 125%;
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+}
+
+#root > main > form,
+.door-form {
+  padding: 1.75rem;
+  border-radius: var(--sheet-radius);
+  background: var(--sheet);
+}
+
+.paused {
+  font-weight: 700;
+}
+
+/* ---------- The shell ---------- */
+
 .shell {
   display: grid;
-  grid-template-columns: 14rem 1fr;
-  /* The header takes only the height it needs; the screen gets the rest */
-  grid-template-rows: auto 1fr;
+  grid-template-columns: 15.5rem minmax(0, 1fr);
+  grid-template-rows: var(--header) 1fr;
   grid-template-areas:
     "header header"
     "nav main";
@@ -129,244 +384,971 @@ body > #root > main,
 
 .shell-header {
   grid-area: header;
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1rem;
-  padding: 0.5rem 1rem;
-  border-bottom: 1px solid var(--line);
+  gap: 0.75rem 1rem;
+  padding: 0 1.5rem;
+  background: var(--yellow);
 }
 
 .shell-gym {
-  font-weight: 700;
-  color: inherit;
+  margin-right: auto;
+  font-size: 1.25rem;
+  font-stretch: 125%;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
   text-decoration: none;
 }
 
+.shell-gym:hover {
+  color: inherit;
+}
+
 .shell-who {
-  margin-left: auto;
-  color: var(--muted);
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
-.shell-error {
-  flex-basis: 100%;
+.shell-header button {
+  flex: none;
+  border-color: var(--iron);
+  background: transparent;
 }
 
+.shell-header button:hover {
+  color: #ffffff;
+  background: var(--iron);
+}
+
+.shell-header .shell-menu {
+  display: none;
+}
+
+.shell-header .shell-error {
+  margin: 0;
+}
+
+/* The menu stays put and scrolls on its own when the screen is short */
 .shell-nav {
   grid-area: nav;
-  padding: 1rem;
-  background: var(--panel);
+  position: sticky;
+  top: var(--header);
+  align-self: start;
+  height: calc(100vh - var(--header));
+  padding: 1rem 0.75rem 2rem;
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
+  background: var(--sheet);
 }
 
 .shell-nav h2 {
-  margin: 0 0 0.25rem;
+  margin: 1.25rem 0.75rem 0.25rem;
   font-size: 0.875rem;
-  text-transform: uppercase;
+  font-stretch: 100%;
+  font-weight: 500;
   color: var(--muted);
 }
 
+.shell-nav section:first-child h2 {
+  margin-top: 0;
+}
+
 .shell-nav ul {
-  margin: 0 0 1rem;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .shell-nav a {
-  display: block;
-  padding: 0.5rem;
-  border-radius: 0.375rem;
-  color: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--control);
+  font-size: 0.9375rem;
+  font-weight: 550;
+  line-height: 1.25;
   text-decoration: none;
 }
 
+.shell-nav a:hover {
+  color: inherit;
+  background: var(--floor);
+}
+
 .shell-nav a[aria-current="page"] {
-  font-weight: 700;
-  background: var(--background);
+  color: #ffffff;
+  background: var(--iron);
+}
+
+/* How many requests wait for approval */
+.shell-count {
+  min-width: 1.5rem;
+  padding: 0 0.4375rem;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 750;
+  text-align: center;
+  color: #ffffff;
+  background: var(--plate-red);
 }
 
 .shell-main {
   grid-area: main;
-  padding: 1rem;
   /* A long table scrolls inside the screen instead of widening the whole page */
   min-width: 0;
+  max-width: 78rem;
+  padding: 2rem;
 }
 
-/* The door tablet's pairing code, big enough to read across the desk */
-.pairing-code {
-  font-family: ui-monospace, monospace;
-  font-size: 1.75rem;
-  letter-spacing: 0.1em;
-  /* Lets a long code break at its dashes on a phone */
-  overflow-wrap: anywhere;
-}
-
-/* The door scan screen (U22): the camera picture, then the result in large type, green for
-   accepted and red for not, readable from a step back */
-.door-camera {
+/* A new request, on whichever screen the desk has open */
+.shell-notice a {
   display: block;
-  width: 100%;
-  max-width: 32rem;
-  border-radius: 0.375rem;
-  background: var(--panel);
-}
-
-.door-result {
-  font-size: 1.5rem;
-}
-
-.door-accepted,
-.door-rejected {
-  margin-top: 1rem;
-  padding: 1rem;
-  border: 4px solid;
-  border-radius: 0.375rem;
-}
-
-.door-accepted {
-  border-color: #15803d;
-}
-
-.door-rejected {
-  border-color: var(--error);
-}
-
-.door-verdict {
-  margin: 0 0 0.5rem;
-  font-size: 2.5rem;
-  font-weight: bold;
-}
-
-/* Consent tick boxes: the box beside its sentence, not above it */
-.consent {
-  display: grid;
-  gap: 0.75rem;
-  margin: 0;
-  padding: 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 0.375rem;
-}
-
-.checkbox {
-  grid-template-columns: auto 1fr;
-  align-items: start;
-  gap: 0.75rem;
-}
-
-input[type="checkbox"],
-input[type="radio"] {
-  /* Big enough for a finger, without the text fields' 44-pixel height and padding */
-  width: 1.5rem;
-  height: 1.5rem;
-  min-height: 0;
-  margin: 0;
-}
-
-.member-photo {
-  display: block;
-  max-width: 12rem;
-  border-radius: 0.375rem;
-}
-
-/* The door feed and the name search: one card per scan or member, newest first */
-.door-feed {
-  display: grid;
-  gap: 0.75rem;
-  padding: 0;
-  list-style: none;
-}
-
-.door-event {
-  padding: 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 0.375rem;
-  background: var(--panel);
-}
-
-.door-event p {
-  margin: 0.25rem 0;
-}
-
-/* Scans that came in while the feed was paused (KTD10) */
-.door-event-missed {
-  border: 3px solid var(--accent);
-}
-
-.door-event-tag,
-.paused {
-  font-weight: bold;
-  color: var(--accent);
-}
-
-/* The sale screen's item tiles: big enough to tap, several to a row (U10) */
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-  gap: 0.5rem;
-}
-
-.tile {
-  min-height: 5rem;
-  padding: 0.5rem;
-  text-align: left;
-}
-
-/* A chosen shake add-on */
-button[aria-pressed="true"] {
-  border-color: var(--accent);
+  margin-bottom: 1.5rem;
+  padding: 0.875rem 1.25rem;
+  border-radius: var(--control);
   font-weight: 700;
+  color: #ffffff;
+  background: var(--iron);
+}
+
+/* The demo-mode banner (R33, U15): words first, so it doesn't depend on color */
+.demo-banner {
+  max-width: none;
+  margin: 0 0 1.5rem;
+  padding: 0.625rem 1rem;
+  border: 1px solid var(--yellow-pressed);
+  border-radius: var(--control);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  background: var(--yellow-tint);
+}
+
+/* ---------- Sheets: a screen's forms, lists, and parts sit on white ---------- */
+
+.shell-main > form,
+.shell-main > section > form,
+.shell-main > section[aria-label="Before you save"],
+.profile > *,
+.sections > section,
+.sections > form,
+.sections > details,
+.shell-main > details {
+  padding: 1.5rem;
+  border-radius: var(--sheet-radius);
+  background: var(--sheet);
+}
+
+.shell-main > form,
+.shell-main > section > form {
+  margin-bottom: 1.5rem;
+}
+
+.shell-main > h2 {
+  margin-top: 2rem;
+}
+
+/* A field on its own above a list */
+.shell-main > .field,
+.shell-main > fieldset {
+  max-width: 30rem;
+  margin-bottom: 1.5rem;
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 1rem;
+  max-width: 48rem;
+  margin-bottom: 1.5rem;
 }
 
 .sections {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
+  align-items: start;
   gap: 1rem;
 }
 
-/* One member or plan per row, wrapping on a phone */
-.member-list,
-.plan-list {
-  display: grid;
-  gap: 0.5rem;
+.sections form,
+.profile form {
+  max-width: none;
+}
+
+.sections section > ul + form {
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+}
+
+/* A list is one sheet with a line between rows */
+.shell-main ul {
+  margin: 0 0 1rem;
   padding: 0;
   list-style: none;
 }
 
-/* A colored dot before the status word (R10) */
-.status::before {
+.shell-main > ul,
+.shell-main > section > ul {
+  margin-bottom: 1.5rem;
+  border-radius: var(--sheet-radius);
+  overflow: hidden;
+  background: var(--sheet);
+}
+
+.shell-main > ul > li,
+.shell-main > section > ul > li {
+  padding: 1rem 1.25rem;
+}
+
+.shell-main ul > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.sections li {
+  padding: 0.75rem 0;
+}
+
+.sections li:first-child {
+  padding-top: 0;
+}
+
+.sections > * > :last-child,
+.shell-main li > :last-child {
+  margin-bottom: 0;
+}
+
+.shell-main li p {
+  margin-bottom: 0.5rem;
+}
+
+/* Buttons at the end of a row's text */
+.shell-main li button {
+  min-height: 2.5rem;
+  margin: 0.25rem 0.25rem 0.25rem 0;
+  padding: 0 0.875rem;
+}
+
+.plan-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.plan-list > li > form {
+  flex-basis: 100%;
+}
+
+summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+/* flex hides the browser's own triangle, so this one says the part opens and closes */
+summary::before {
   content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+
+details[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.sections > details {
+  padding-top: 0.75rem;
+}
+
+.sections > details > summary {
+  margin-bottom: 0.5rem;
+  font-size: 1.125rem;
+  font-stretch: 112%;
+  font-weight: 750;
+}
+
+li details form {
+  padding: 0.5rem 0 0.75rem;
+}
+
+.shell-main table {
+  width: 100%;
+  border-collapse: collapse;
+  border-radius: var(--sheet-radius);
+  overflow: hidden;
+  background: var(--sheet);
+}
+
+.shell-main th,
+.shell-main td {
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.shell-main th {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* Names on the left, values on the right */
+.shell-main dl {
+  display: grid;
+  grid-template-columns: minmax(8rem, auto) 1fr;
+  gap: 0.5rem 1.5rem;
+  margin: 0 0 1.25rem;
+}
+
+.shell-main dt {
+  color: var(--muted);
+}
+
+.shell-main dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.shell-main > dl {
+  max-width: 48rem;
+  padding: 1.5rem;
+  border-radius: var(--sheet-radius);
+  background: var(--sheet);
+}
+
+/* ---------- The start screen ---------- */
+
+.shell-main > .jobs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+  gap: 0.75rem;
+  border-radius: 0;
+  overflow: visible;
+  background: none;
+}
+
+.shell-main > .jobs > li {
+  padding: 0;
+  border: 0;
+}
+
+.jobs a {
+  display: flex;
+  align-items: center;
+  min-height: 3.75rem;
+  padding: 0.5rem 1rem;
+  border-radius: var(--sheet-radius);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+  background: var(--yellow);
+}
+
+.jobs a:hover {
+  color: inherit;
+  background: var(--yellow-pressed);
+}
+
+.visits {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1.5rem 2.5rem;
+  margin-bottom: 1rem;
+  padding: 1.5rem 0 1.5rem 1.5rem;
+  border-radius: var(--sheet-radius);
+  overflow: hidden;
+  background: var(--sheet);
+}
+
+.visits h2 {
+  margin: 0;
+}
+
+.visits strong {
+  display: block;
+  font-size: 5rem;
+  font-stretch: 125%;
+  font-weight: 900;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+}
+
+/* One end of a bar: the collar, the plates that add up to the visits, then the empty sleeve */
+.barbell {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 9rem;
+  background: linear-gradient(#9aa4ad, #9aa4ad) center / 100% 1.125rem no-repeat;
+}
+
+.barbell::before {
+  content: "";
+  width: 0.875rem;
+  height: 2.75rem;
+  margin-left: 2.5rem;
+  border-radius: 3px;
+  background: #6d7780;
+}
+
+.plate {
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  font-size: 0.8125rem;
+  font-weight: 800;
+  color: #ffffff;
+  /* The bar loads once, when the screen opens */
+  animation: load 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+}
+
+.plate:nth-child(2) {
+  animation-delay: 0.06s;
+}
+
+.plate:nth-child(3) {
+  animation-delay: 0.12s;
+}
+
+.plate:nth-child(n + 4) {
+  animation-delay: 0.18s;
+}
+
+@keyframes load {
+  from {
+    opacity: 0;
+    transform: translateX(8rem);
+  }
+}
+
+.plate-25 {
+  width: 2.75rem;
+  height: 100%;
+  background: var(--plate-red);
+}
+
+.plate-20 {
+  width: 2.375rem;
+  height: 100%;
+  background: var(--plate-blue);
+}
+
+.plate-15 {
+  width: 2rem;
+  height: 88%;
+  color: var(--iron);
+  background: var(--yellow);
+}
+
+.plate-10 {
+  width: 1.75rem;
+  height: 76%;
+  background: var(--plate-green);
+}
+
+.plate-5 {
+  width: 1.375rem;
+  height: 58%;
+  border: 2px solid var(--iron);
+  color: var(--iron);
+  background: #ffffff;
+}
+
+.plate-1 {
+  width: 1.125rem;
+  height: 40%;
+  background: var(--iron);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plate {
+    animation: none;
+  }
+}
+
+/* ---------- Members ---------- */
+
+.member-list > li {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1.2fr) 9rem 1.5fr auto;
+  align-items: center;
+  gap: 0.25rem 1rem;
+}
+
+/* The status word on a plate-colored tag (R10): the word is always there, the color helps */
+.status {
   display: inline-block;
-  width: 0.75rem;
-  height: 0.75rem;
-  margin-right: 0.35rem;
-  border-radius: 50%;
-  background: currentColor;
+  width: fit-content;
+  padding: 0.0625rem 0.625rem;
+  border-radius: 0.25rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .status-active {
-  color: var(--active);
+  color: #ffffff;
+  background: var(--plate-green);
 }
 
 .status-expiring_soon {
-  color: var(--expiring);
+  color: var(--iron);
+  background: var(--yellow);
 }
 
 .status-expired {
-  color: var(--expired);
+  color: #ffffff;
+  background: var(--plate-red);
 }
 
-/* The member card on screen: credit-card size, with a cut line round it when printed */
+/* Links that act like a small button */
+.member-list > li > a,
+.profile-status > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--control);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.member-list > li > a:hover,
+.profile-status > a:hover {
+  border-color: var(--iron);
+  color: inherit;
+  background: var(--floor);
+}
+
+.profile-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.profile {
+  columns: 23rem;
+  column-gap: 1rem;
+}
+
+.profile > * {
+  break-inside: avoid;
+  margin-bottom: 1rem;
+}
+
+.profile > div > * + form,
+.profile > div > section + button {
+  margin-top: 1.25rem;
+}
+
+.member-photo {
+  display: block;
+  width: 9rem;
+  max-width: 100%;
+  border-radius: var(--control);
+}
+
+.consent {
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--control);
+}
+
+/* Floated, a legend sits inside its box's top edge instead of across it */
+.consent > legend {
+  float: left;
+  width: 100%;
+}
+
+/* The door feed and the name search: photo, then who and what happened */
+.door-feed > li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+}
+
+.door-feed > li > * {
+  grid-column: 2;
+  margin: 0;
+}
+
+.door-feed .member-photo {
+  grid-column: 1;
+  grid-row: 1 / span 4;
+  width: 4rem;
+  margin-right: 1rem;
+}
+
+.door-feed > li > button {
+  grid-column: 3;
+  grid-row: 1 / span 4;
+}
+
+/* Scans that came in while the feed was paused (KTD10) */
+.door-event-missed {
+  background: var(--yellow-tint);
+}
+
+.door-event-tag,
+.door-event-in,
+.door-event-out {
+  font-weight: 650;
+}
+
+.door-event-in {
+  color: var(--plate-green);
+}
+
+.door-event-out {
+  color: var(--plate-red);
+}
+
+/* ---------- Approvals ---------- */
+
+.approvals > li {
+  display: grid;
+  grid-template-columns: 14rem minmax(0, 30rem);
+  gap: 2rem;
+  align-items: start;
+}
+
+.shell-main > .approvals > li {
+  padding: 1.5rem;
+}
+
+.approval-receipt img {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--control);
+}
+
+.approval-details form {
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.shell-main .approval-details button {
+  min-height: 2.75rem;
+  margin: 0;
+}
+
+/* ---------- The sale screen (U10): items on the left, the current sale on the right ---------- */
+
+.sale {
+  grid-template-columns: minmax(0, 1fr) 23rem;
+}
+
+.sale > section:first-child {
+  padding: 0;
+  background: none;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+  gap: 0.75rem;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  min-height: 7.5rem;
+  padding: 1rem;
+  border-color: var(--line);
+  border-radius: var(--sheet-radius);
+  font-weight: 400;
+  text-align: left;
+}
+
+.tile:hover {
+  background: var(--yellow-tint);
+}
+
+.tile strong {
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.tile-price {
+  font-size: 1.375rem;
+  font-stretch: 112%;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.tile-stock {
+  margin-top: auto;
+  font-size: 0.9375rem;
+  color: var(--muted);
+}
+
+/* Red for low and out of stock; the words say it too (R10) */
+.tile-warn {
+  font-weight: 650;
+  color: var(--plate-red);
+}
+
+.tile-dot {
+  display: none;
+}
+
+.sale-panel {
+  position: sticky;
+  top: calc(var(--header) + 1rem);
+}
+
+/* Each sale line: its name, then the one fewer, one more and remove buttons, then the add-ons */
+.sale-panel form > ul > li {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sale-panel form > ul > li > p:first-child {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-weight: 650;
+}
+
+.sale-panel form > ul > li > :nth-child(n + 5) {
+  grid-column: 1 / -1;
+}
+
+.sale-panel form > ul > li > button {
+  min-width: 2.75rem;
+  margin: 0;
+}
+
+.sale-panel form > ul > li > button:nth-child(4) {
+  justify-self: start;
+}
+
+.sale-panel [role="group"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.sale-panel [role="group"] button {
+  margin: 0;
+  border-radius: 999px;
+}
+
+.sale-panel [role="group"] button::before {
+  content: "+ ";
+}
+
+/* A chosen add-on has a tick as well as the fill */
+button[aria-pressed="true"] {
+  border-color: var(--iron);
+  color: #ffffff;
+  background: var(--iron);
+}
+
+.sale-panel [role="group"] button[aria-pressed="true"]::before {
+  content: "\2713  ";
+}
+
+.sale-total {
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.sale-total strong {
+  font-size: 1.875rem;
+  font-stretch: 118%;
+  font-weight: 850;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.sale-panel button[type="submit"] {
+  min-height: 3.25rem;
+  font-size: 1.0625rem;
+}
+
+/* ---------- The door tablet (U22, U24): read from a step back ---------- */
+
+/* The door tablet's pairing code, big enough to read across the desk */
+.pairing-code {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  /* Lets a long code break at its dashes on a phone */
+  overflow-wrap: anywhere;
+}
+
+#root > main.door {
+  max-width: 44rem;
+  align-content: start;
+  gap: 1.25rem;
+  font-size: 1.25rem;
+}
+
+/* The door's own words are the big ones; the name is only a sign */
+#root > main.door > h1 {
+  font-size: 1.375rem;
+  letter-spacing: -0.02em;
+}
+
+.door h2 {
+  margin: 0;
+  font-size: clamp(2.25rem, 8vw, 3.5rem);
+  font-stretch: 125%;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.door label,
+.door legend,
+.door button {
+  font-size: 1.125rem;
+}
+
+.door button {
+  min-height: 3.5rem;
+}
+
+.door-camera {
+  display: block;
+  width: 100%;
+  border-radius: var(--sheet-radius);
+  background: var(--iron);
+}
+
+.door > .door-camera {
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.door .door-buy {
+  min-height: 4rem;
+  border-color: var(--iron);
+  font-size: 1.25rem;
+  color: #ffffff;
+  background: var(--iron);
+}
+
+.door .door-waiting {
+  padding: 1rem 1.25rem;
+  border-radius: var(--sheet-radius);
+  font-weight: 650;
+  background: var(--sheet);
+}
+
+/* The result covers the bottom of the screen, so nobody has to scroll to it */
+.door-result:not(:empty) {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 1;
+  padding: 1.25rem;
+}
+
+.door-result > * {
+  max-width: 41.5rem;
+  margin: 0 auto;
+  padding: 1.75rem;
+  border-radius: var(--sheet-radius);
+  font-size: 1.5rem;
+  background: var(--sheet);
+}
+
+.door-result > .door-accepted {
+  color: #ffffff;
+  background: var(--plate-green);
+}
+
+.door-result > .door-rejected {
+  color: #ffffff;
+  background: var(--plate-red);
+}
+
+.door-result div p {
+  margin: 0 0 0.5rem;
+}
+
+.door-result .member-photo {
+  margin-bottom: 0.75rem;
+}
+
+.door-verdict {
+  font-size: clamp(2.5rem, 9vw, 4rem);
+  font-stretch: 125%;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.door-form form {
+  max-width: none;
+}
+
+.door-price {
+  margin: 0.75rem 0 1rem;
+  font-size: 1.75rem;
+  font-weight: 750;
+}
+
+.door-answer {
+  display: grid;
+  gap: 1.25rem;
+  padding: 1.75rem;
+  border-radius: var(--sheet-radius);
+  background: var(--sheet);
+}
+
+.door-answer p {
+  margin: 0;
+}
+
+/* Large and square, on white, so a phone's camera reads it in one try */
+.door-pass {
+  width: min(100%, 24rem);
+  aspect-ratio: 1;
+  justify-self: center;
+}
+
+/* ---------- The member card: credit-card size, with a cut line round it when printed ---------- */
+
 .member-card {
-  box-sizing: border-box;
   display: grid;
   grid-template-rows: auto 1fr auto;
   justify-items: center;
   width: 85.6mm;
+  max-width: 100%;
   height: 54mm;
+  margin-bottom: 1rem;
   padding: 3mm;
   border: 1px solid var(--line);
   border-radius: 3mm;
-  /* White behind the QR code even in dark mode, so a phone can read it off the screen */
-  color: #1a1a1a;
   background: #ffffff;
 }
 
@@ -391,14 +1373,80 @@ button[aria-pressed="true"] {
   font-weight: 700;
 }
 
+/* ---------- Reports ---------- */
+
+/* The daily report's changed-after-closing mark (R61): a box, so it doesn't depend on color */
+.changed-after-closing {
+  margin: 0 0 1.5rem;
+  padding: 1.25rem;
+  border: 2px solid var(--plate-red);
+  border-radius: var(--sheet-radius);
+  background: var(--sheet);
+}
+
+.changed-after-closing li {
+  padding: 0.5rem 0;
+}
+
+.daily-report .sections dl {
+  grid-template-columns: 1fr auto;
+  gap: 0.375rem 1rem;
+}
+
+.daily-report .sections dd {
+  text-align: right;
+}
+
+div.no-print {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.shell-main > button + *,
+.shell-main table + *,
+.closing-list {
+  margin-top: 1.5rem;
+}
+
+/* A correction's record on its own line, its buttons under it */
+.record {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+.import-check .signature {
+  margin-top: 2rem;
+}
+
+/* ---------- Printing ---------- */
+
 /* Printing from the card's screen prints only the card, at its real size, top left of the page */
 @media print {
   @page {
     margin: 10mm;
   }
 
+  :root {
+    --text: #000000;
+    --muted: #000000;
+    background: #ffffff;
+  }
+
   body * {
     visibility: hidden;
+  }
+
+  .shell,
+  .profile {
+    display: block;
+    columns: auto;
+  }
+
+  .shell-main {
+    max-width: none;
   }
 
   .member-card,
@@ -412,78 +1460,31 @@ button[aria-pressed="true"] {
     left: 0;
     border-color: #999999;
   }
-}
 
-/* The daily report's changed-after-closing mark (R61): a box, so it doesn't depend on color */
-.changed-after-closing {
-  margin: 1rem 0;
-  padding: 0.75rem;
-  border: 3px solid var(--accent);
-  border-radius: 0.375rem;
-}
-
-.daily-report details {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 0.375rem;
-}
-
-.daily-report summary {
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.daily-report dl {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0.25rem 1rem;
-}
-
-.daily-report dd {
-  margin: 0;
-  text-align: right;
-}
-
-/* The owner's corrections screen (U12): each type of record in its own box, like the report */
-.corrections details {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 0.375rem;
-}
-
-.corrections summary {
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.corrections li form {
-  margin: 0.5rem 0 0.75rem;
-}
-
-.no-print {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-}
-
-/* Printing the daily report prints only the report, one part after another, black on white */
-@media print {
+  /* The daily report, the import check (U21), and the power-cut list (U13) print on their own,
+     black on white, one part after another */
   .daily-report,
-  .daily-report * {
+  .daily-report *,
+  .import-check,
+  .import-check *,
+  .closing-list,
+  .closing-list * {
     visibility: visible;
     color: #000000;
   }
 
-  .daily-report {
+  .daily-report,
+  .import-check,
+  .closing-list {
     position: absolute;
     top: 0;
     left: 0;
     width: 100%;
+    font-size: 11pt;
   }
 
-  .daily-report .no-print {
+  .daily-report .no-print,
+  .import-check .no-print {
     display: none;
   }
 
@@ -493,119 +1494,126 @@ button[aria-pressed="true"] {
 
   .daily-report details {
     margin-bottom: 0.5rem;
+    padding: 0;
     break-inside: avoid;
   }
 }
 
-/* The go-live import check (U21): prints on its own, black on white, with the signature line */
-.import-check table {
-  border-collapse: collapse;
-}
+/* ---------- Narrow screens ---------- */
 
-.import-check th,
-.import-check td {
-  padding: 0.25rem 0.75rem;
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-}
-
-.import-check .signature {
-  margin-top: 2rem;
-}
-
-@media print {
-  .import-check,
-  .import-check * {
-    visibility: visible;
-    color: #000000;
+@media (max-width: 1099px) {
+  .sale {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .import-check {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-  }
-
-  .import-check .no-print {
-    display: none;
+  .sale-panel {
+    position: static;
   }
 }
 
-/* The power-cut member list (U13): a plain table that prints on its own, page after page */
-.closing-list table {
-  border-collapse: collapse;
-}
-
-.closing-list th,
-.closing-list td {
-  padding: 0.25rem 0.75rem;
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-}
-
-@media print {
-  .closing-list,
-  .closing-list * {
-    visibility: visible;
-  }
-
-  .closing-list {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    color: #000000;
+/* A finger needs taller menu rows than a mouse */
+@media (pointer: coarse) {
+  .shell-nav a,
+  .shell-main li button {
+    min-height: 2.75rem;
   }
 }
 
-@media (max-width: 639px) {
+@media (max-width: 799px) {
   .shell {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto auto 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: var(--header) auto 1fr;
     grid-template-areas:
       "header"
       "nav"
       "main";
   }
 
-  /* The menu becomes rows of links above the screen */
-  .shell-nav ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
+  .shell-header {
+    gap: 0.5rem;
+    padding: 0 1rem;
   }
 
-  .sections {
-    grid-template-columns: 1fr;
+  .shell-gym {
+    font-size: 0.9375rem;
+    line-height: 1.1;
   }
-}
 
-/* The demo-mode banner (R33, U15): a full-width box in the header, words first, so it doesn't
-   depend on color */
-.demo-banner {
-  flex-basis: 100%;
-  margin: 0;
-  padding: 0.5rem 0.75rem;
-  border: 3px solid var(--accent);
-  border-radius: 0.375rem;
-  font-weight: 700;
-}
+  .shell-who {
+    display: none;
+  }
 
-/* Each flagged member or shelf item on the insights screen (U15), one box each */
-.insight-list {
-  display: grid;
-  gap: 0.75rem;
-  padding: 0;
-  list-style: none;
-}
+  .shell-header button {
+    padding: 0 0.625rem;
+    font-size: 0.9375rem;
+  }
 
-.insight-list > li {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 0.375rem;
-}
+  .shell-header .shell-menu {
+    display: block;
+  }
 
-.insight-list h4 {
-  margin: 0;
+  .shell-nav {
+    display: none;
+  }
+
+  .shell-nav-open {
+    position: static;
+    display: block;
+    height: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .shell-nav a {
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+
+  .shell-main {
+    padding: 1.5rem 1rem;
+  }
+
+  h1 {
+    font-size: 1.625rem;
+  }
+
+  .sections,
+  .approvals > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .approval-receipt img {
+    max-width: 14rem;
+  }
+
+  .shell-main > .jobs {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .visits {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .barbell {
+    height: 6.5rem;
+  }
+
+  .barbell::before {
+    margin-left: 0.5rem;
+  }
+
+  /* Name and status on the first line, the date and Renew on the second */
+  .member-list > li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .member-list > li > .status,
+  .member-list > li > a {
+    justify-self: end;
+  }
+
+  .shell-main th,
+  .shell-main td {
+    padding: 0.625rem 0.75rem;
+  }
 }

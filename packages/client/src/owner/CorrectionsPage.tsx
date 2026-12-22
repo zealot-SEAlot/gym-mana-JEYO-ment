@@ -226,38 +226,40 @@ export function CorrectionsPage() {
         Void a record entered by mistake, or fix how a payment was made. Nothing is deleted: each
         change keeps who made it, when, and why, and that day's report shows it.
       </p>
-      <TextField
-        label="Day"
-        type="date"
-        value={day}
-        onChange={(event) => {
-          setParams({ date: event.target.value });
-        }}
-      />
-      <TextField
-        label="Member name"
-        autoComplete="off"
-        value={member}
-        onChange={(event) => {
-          setMember(event.target.value);
-        }}
-      />
-      <label>
-        Entered by
-        <select
-          value={staff}
+      <div className="filters">
+        <TextField
+          label="Day"
+          type="date"
+          value={day}
           onChange={(event) => {
-            setStaff(event.target.value);
+            setParams({ date: event.target.value });
           }}
-        >
-          <option value="">Anyone</option>
-          {staffNames.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
+        />
+        <TextField
+          label="Member name"
+          autoComplete="off"
+          value={member}
+          onChange={(event) => {
+            setMember(event.target.value);
+          }}
+        />
+        <label>
+          Entered by
+          <select
+            value={staff}
+            onChange={(event) => {
+              setStaff(event.target.value);
+            }}
+          >
+            <option value="">Anyone</option>
+            {staffNames.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
       {done !== null && <p role="status">{done}</p>}
       {current?.error != null && <p role="alert">{current.error}</p>}
       {current === null && day !== "" && <p>Loading…</p>}
@@ -298,7 +300,7 @@ function RecordRow({ row, onChanged }: { row: Row; onChanged: (sentence: string)
   }
   return (
     <>
-      {row.text}{" "}
+      <span className="record">{row.text}</span>{" "}
       <button
         type="button"
         aria-expanded={open === "void"}

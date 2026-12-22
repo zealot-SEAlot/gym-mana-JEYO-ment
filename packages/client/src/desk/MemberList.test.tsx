@@ -18,9 +18,9 @@ function show(element: React.ReactNode) {
   render(<MemoryRouter>{element}</MemoryRouter>);
 }
 
-// The list item that holds a member's name
+// The list item that holds a member's name. The Renew link holds the name too, for screen readers.
 async function rowOf(name: string): Promise<HTMLElement> {
-  const row = (await screen.findByText(name)).closest("li");
+  const row = (await screen.findByText(name, { selector: "strong *, strong" })).closest("li");
   if (row === null) {
     throw new Error(`no row for ${name}`);
   }

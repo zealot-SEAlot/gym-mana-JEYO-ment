@@ -49,7 +49,8 @@ export function feedSignedOut(): void {
 export interface ApiOptions {
   method?: "GET" | "POST" | "PATCH" | "DELETE";
   // Sent as JSON, except a Blob (a picked or taken photo), which is sent as its own bytes with its
-  // own type, because the photo route reads the picture itself as the body (U4b)
+  // own type, because the photo route reads the picture itself as the body (U4b), and a FormData (the
+  // tablet's day-pass request, fields and photo together, U24), which the browser packs itself
   body?: unknown;
   // True when a person caused this request: a click, a typed search, a saved form, opening a
   // screen. False for automatic reloads, which must never keep a session alive (R52, KTD10).
@@ -64,8 +65,8 @@ export interface ApiOptions {
  */
 export async function api<T>(path: string, options: ApiOptions): Promise<T> {
   const headers: Record<string, string> = {};
-  const isFile = options.body instanceof Blob;
-  if (options.body !== undefined && !isFile) {
+  const isRaw = options.body instanceof Blob || options.body instanceof FormData;
+  if (options.body !== undefined && !isRaw) {
     headers["Content-Type"] = "application/json";
   }
   if (csrfToken !== null) {
@@ -80,9 +81,9 @@ export async function api<T>(path: string, options: ApiOptions): Promise<T> {
     response = await fetch(`/api${path}`, {
       method: options.method ?? "GET",
       headers,
-      // fetch sets a Blob's Content-Type from the file itself
-      body: isFile
-        ? (options.body as Blob)
+      // fetch sets the Content-Type of a Blob or a FormData itself
+      body: isRaw
+        ? (options.body as Blob | FormData)
         : options.body === undefined
           ? undefined
           : JSON.stringify(options.body),

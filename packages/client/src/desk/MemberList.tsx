@@ -64,7 +64,9 @@ export function MemberRows({ members }: { members: readonly ListedMember[] }) {
               ? "Never active"
               : `${member.status === "expired" ? "Expired" : "Active through"} ${longDate(member.expiresOn)}`}
           </span>{" "}
-          <Link to={`/desk/renew?member=${String(member.id)}`}>Renew {member.name}</Link>
+          <Link to={`/desk/renew?member=${String(member.id)}`}>
+            Renew <span className="visually-hidden">{member.name}</span>
+          </Link>
         </li>
       ))}
     </ul>

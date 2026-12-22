@@ -95,54 +95,64 @@ export function MemberProfile() {
   return (
     <>
       <h1>{member.name}</h1>
-      <p>
+      <p className="profile-status">
         <StatusWord status={member.status} />{" "}
         {member.expiresOn === null ? "Never active" : `Expiry ${longDate(member.expiresOn)}`}{" "}
-        <Link to={`/desk/renew?member=${String(member.id)}`}>Renew {member.name}</Link>
+        <Link to={`/desk/renew?member=${String(member.id)}`}>
+          Renew <span className="visually-hidden">{member.name}</span>
+        </Link>
       </p>
       {notice !== null && <p role="status">{notice}</p>}
-      <ContactForm
-        key={`contact-${String(version)}`}
-        member={member}
-        isOwner={isOwner}
-        onSaved={saved}
-      />
-      {member.hasPhoto && (
-        <img
-          className="member-photo"
-          src={`/api/members/${String(member.id)}/photo?v=${String(version)}`}
-          alt={`Photo of ${member.name}`}
+      <div className="profile">
+        <ContactForm
+          key={`contact-${String(version)}`}
+          member={member}
+          isOwner={isOwner}
+          onSaved={saved}
         />
-      )}
-      <PhotoForm
-        key={`photo-${String(version)}`}
-        memberId={member.id}
-        heading={member.hasPhoto ? "Replace the photo" : "Add a photo"}
-        onSaved={() => {
-          saved("Photo saved.");
-        }}
-      />
-      <ConsentForm key={`consent-${String(version)}`} member={member} onSaved={saved} />
-      <MemberCard memberId={member.id} name={member.name} version={version} />
-      <ReplaceCode member={member} onSaved={saved} />
-      <MemberAccessCode
-        key={`login-${String(version)}`}
-        memberId={member.id}
-        name={member.name}
-        onlineBackup={member.onlineBackup}
-      />
-      {/* The owner retypes a carried-over date here after voiding a wrong one on Corrections
+        <div>
+          {member.hasPhoto && (
+            <img
+              className="member-photo"
+              src={`/api/members/${String(member.id)}/photo?v=${String(version)}`}
+              alt={`Photo of ${member.name}`}
+            />
+          )}
+          <PhotoForm
+            key={`photo-${String(version)}`}
+            memberId={member.id}
+            heading={member.hasPhoto ? "Replace the photo" : "Add a photo"}
+            onSaved={() => {
+              saved("Photo saved.");
+            }}
+          />
+        </div>
+        <ConsentForm key={`consent-${String(version)}`} member={member} onSaved={saved} />
+        <div>
+          <MemberCard memberId={member.id} name={member.name} version={version} />
+          <ReplaceCode member={member} onSaved={saved} />
+        </div>
+        <section>
+          <MemberAccessCode
+            key={`login-${String(version)}`}
+            memberId={member.id}
+            name={member.name}
+            onlineBackup={member.onlineBackup}
+          />
+        </section>
+        {/* The owner retypes a carried-over date here after voiding a wrong one on Corrections
           (U21, R44). The server refuses a second one while the first still stands */}
-      {isOwner && <CarryOverExpiry memberId={member.id} name={member.name} />}
-      {isOwner && (
-        <EraseMember
-          memberId={member.id}
-          name={member.name}
-          onErased={() => {
-            setErased(true);
-          }}
-        />
-      )}
+        {isOwner && <CarryOverExpiry memberId={member.id} name={member.name} />}
+        {isOwner && (
+          <EraseMember
+            memberId={member.id}
+            name={member.name}
+            onErased={() => {
+              setErased(true);
+            }}
+          />
+        )}
+      </div>
     </>
   );
 }

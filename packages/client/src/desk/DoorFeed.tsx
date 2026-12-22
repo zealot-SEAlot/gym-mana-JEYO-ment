@@ -147,7 +147,7 @@ export function DoorFeed() {
                   <strong>{event.name ?? (event.dayPass ? "Day pass" : "Unknown code")}</strong> at{" "}
                   {gymTime.format(new Date(event.at))}
                 </p>
-                <p>
+                <p className={event.reason === null ? "door-event-in" : "door-event-out"}>
                   {event.reason === null ? "Accepted" : `Rejected: ${REASON_WORDS[event.reason]}`}
                 </p>
                 {/* Plain text only: a scanned value can hold anything, HTML included (KTD10) */}

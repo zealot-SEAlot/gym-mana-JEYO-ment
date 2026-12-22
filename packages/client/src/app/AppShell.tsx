@@ -3,15 +3,17 @@
 // menu for that role, and the screen the address names.
 import { GYM_NAME } from "@jeyos/shared";
 import { useEffect, useState } from "react";
-import { Link, NavLink, Route, Routes, useNavigate } from "react-router";
+import { Link, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
 
 import { api, setCsrfToken, setSignedOutHandler } from "../api.ts";
 import { LoginPage } from "../auth/LoginPage.tsx";
 import type { SignedIn } from "../auth/LoginPage.tsx";
 import { SignedInContext } from "../auth/signed-in.ts";
+import { useLiveWaitingRequests, WaitingRequestsContext } from "../desk/waiting-requests.ts";
+import { TodayPage } from "../desk/TodayPage.tsx";
 import { DemoBanner } from "../owner/DemoBanner.tsx";
-import { GROUP_LABELS, SCREENS, screensFor } from "./screens.tsx";
-import type { Screen, ScreenGroup } from "./screens.tsx";
+import { APPROVALS_PATH, GROUP_LABELS, SCREENS, screensFor } from "./screens.tsx";
+import type { Screen } from "./screens.tsx";
 
 // "loading" until GET /api/auth/session answers, so a signed-in person never sees the sign-in
 // screen flash past on a reload
@@ -24,6 +26,11 @@ export function AppShell({ screens = SCREENS }: { screens?: readonly Screen[] })
   // The desk feed found the session ended: the sign-in screen says door results are paused (KTD10)
   const [feedPaused, setFeedPaused] = useState(false);
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  // Phones only: wide screens always show the menu (app.css)
+  const [menuOpen, setMenuOpen] = useState(false);
+  const waiting = useLiveWaitingRequests(who !== null && who !== "loading");
+  const waitingCount = waiting?.length ?? 0;
 
   useEffect(() => {
     // Any request that finds the session gone (idle timeout, account disabled) lands here (R52)
@@ -82,7 +89,7 @@ export function AppShell({ screens = SCREENS }: { screens?: readonly Screen[] })
         }}
         notice={
           feedPaused
-            ? "Door results are paused because the sign-in ended. Sign in to see the scans that arrived meanwhile."
+            ? "Door results are paused, and so are approval requests, because the sign-in ended. Sign in to see what arrived meanwhile."
             : undefined
         }
       />
@@ -90,12 +97,14 @@ export function AppShell({ screens = SCREENS }: { screens?: readonly Screen[] })
   }
 
   const visible = screensFor(who.role, screens);
-  const groups = (Object.keys(GROUP_LABELS) as ScreenGroup[])
-    .map((group) => ({
-      group,
-      screens: visible.filter((screen) => screen.group === group && screen.inMenu !== false),
-    }))
-    .filter(({ screens: inGroup }) => inGroup.length > 0);
+  // In menu order: a heading appears where its first screen does, front desk headings first
+  const headings = new Map<string, Screen[]>();
+  for (const screen of visible.toSorted((a, b) => a.group.localeCompare(b.group))) {
+    if (screen.inMenu !== false) {
+      const heading = screen.heading ?? GROUP_LABELS[screen.group];
+      headings.set(heading, [...(headings.get(heading) ?? []), screen]);
+    }
+  }
 
   return (
     <div className="shell">
@@ -103,6 +112,19 @@ export function AppShell({ screens = SCREENS }: { screens?: readonly Screen[] })
         <Link to="/" className="shell-gym">
           {GYM_NAME}
         </Link>
+        {headings.size > 0 && (
+          <button
+            type="button"
+            className="shell-menu"
+            aria-expanded={menuOpen}
+            aria-controls="shell-nav"
+            onClick={() => {
+              setMenuOpen(!menuOpen);
+            }}
+          >
+            Menu
+          </button>
+        )}
         <span className="shell-who">{who.displayName}</span>
         <button
           type="button"
@@ -117,19 +139,36 @@ export function AppShell({ screens = SCREENS }: { screens?: readonly Screen[] })
             {signOutError}
           </p>
         )}
-        {/* Above every owner screen while insights show sample history (R33, U15) */}
-        {who.role === "owner" && <DemoBanner />}
       </header>
-      {groups.length > 0 && (
-        <nav className="shell-nav" aria-label="Screens">
-          {groups.map(({ group, screens: inGroup }) => (
-            <section key={group}>
-              <h2>{GROUP_LABELS[group]}</h2>
+      {headings.size > 0 && (
+        <nav
+          id="shell-nav"
+          className={menuOpen ? "shell-nav shell-nav-open" : "shell-nav"}
+          aria-label="Screens"
+        >
+          {[...headings].map(([heading, inGroup]) => (
+            <section key={heading}>
+              <h2>{heading}</h2>
               <ul>
                 {inGroup.map((screen) => (
                   <li key={screen.path}>
                     {/* NavLink marks the open screen with aria-current="page" */}
-                    <NavLink to={screen.path}>{screen.label}</NavLink>
+                    <NavLink
+                      to={screen.path}
+                      onClick={() => {
+                        setMenuOpen(false);
+                      }}
+                    >
+                      {screen.label}
+                      {screen.path === APPROVALS_PATH && waitingCount > 0 && (
+                        <>
+                          {" "}
+                          <span className="shell-count">
+                            {waitingCount} <span className="visually-hidden">waiting</span>
+                          </span>
+                        </>
+                      )}
+                    </NavLink>
                   </li>
                 ))}
               </ul>
@@ -138,33 +177,39 @@ export function AppShell({ screens = SCREENS }: { screens?: readonly Screen[] })
         </nav>
       )}
       <main className="shell-main">
+        {/* Above every owner screen while insights show sample history (R33, U15) */}
+        {who.role === "owner" && <DemoBanner />}
+        {/* A new request also plays a sound (R66), but a browser can keep that silent */}
+        <div role="status" className="shell-notice">
+          {waitingCount > 0 && pathname !== APPROVALS_PATH && (
+            <Link to={APPROVALS_PATH}>
+              {waitingCount === 1
+                ? "1 request is waiting for approval"
+                : `${String(waitingCount)} requests are waiting for approval`}
+            </Link>
+          )}
+        </div>
         <SignedInContext value={who}>
-          <Routes>
-            <Route
-              index
-              element={
-                <>
-                  <h1>Welcome, {who.displayName}</h1>
-                  <p>Pick a screen from the menu.</p>
-                </>
-              }
-            />
-            {visible.map((screen) => (
-              <Route key={screen.path} path={screen.path} element={screen.element} />
-            ))}
-            {/* A mistyped address, or an owner screen opened by staff */}
-            <Route
-              path="*"
-              element={
-                <>
-                  <h1>No screen here</h1>
-                  <p>
-                    <Link to="/">Go to the start screen</Link>
-                  </p>
-                </>
-              }
-            />
-          </Routes>
+          <WaitingRequestsContext value={waiting}>
+            <Routes>
+              <Route index element={<TodayPage name={who.displayName} />} />
+              {visible.map((screen) => (
+                <Route key={screen.path} path={screen.path} element={screen.element} />
+              ))}
+              {/* A mistyped address, or an owner screen opened by staff */}
+              <Route
+                path="*"
+                element={
+                  <>
+                    <h1>No screen here</h1>
+                    <p>
+                      <Link to="/">Go to the start screen</Link>
+                    </p>
+                  </>
+                }
+              />
+            </Routes>
+          </WaitingRequestsContext>
         </SignedInContext>
       </main>
     </div>

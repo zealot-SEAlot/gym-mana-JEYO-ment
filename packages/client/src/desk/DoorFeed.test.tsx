@@ -1,41 +1,10 @@
 import type { DoorEvent } from "@jeyos/shared";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setSignedOutHandler } from "../api.ts";
-import { fetchMock, json, noContent, sent, serve } from "../test-server.ts";
+import { FakeEventSource, fetchMock, json, noContent, sent, serve } from "../test-server.ts";
 import { DoorFeed } from "./DoorFeed.tsx";
-
-// A pretend live feed: jsdom has no EventSource, and the test decides when each event arrives
-class FakeEventSource {
-  static last: FakeEventSource | null = null;
-  readonly url: string;
-  closed = false;
-  private readonly listeners = new Map<string, (message: { data: string }) => void>();
-
-  constructor(url: string) {
-    this.url = url;
-    FakeEventSource.last = this;
-  }
-
-  addEventListener(type: string, listener: (message: { data: string }) => void) {
-    this.listeners.set(type, listener);
-  }
-
-  removeEventListener(type: string) {
-    this.listeners.delete(type);
-  }
-
-  close() {
-    this.closed = true;
-  }
-
-  send(type: string, data: unknown) {
-    act(() => {
-      this.listeners.get(type)?.({ data: JSON.stringify(data) });
-    });
-  }
-}
 
 // 10:00 pm UTC on November 29 is 6:00 am on the 30th in Manila
 const ACCEPTED: DoorEvent = {

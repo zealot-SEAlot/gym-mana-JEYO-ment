@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "5.3.1",
     "@jeyos/shared": "0.0.0",
     "barcode-detector": "3.2.5",
     "react": "19.3.0",

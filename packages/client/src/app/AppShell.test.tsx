@@ -4,9 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, feedSignedOut, setCsrfToken } from "../api.ts";
 import { useSignedIn } from "../auth/signed-in.ts";
-import { fetchMock, json, noContent, serve } from "../test-server.ts";
+import { chime } from "../desk/chime.ts";
+import { FakeEventSource, fetchMock, json, noContent, serve } from "../test-server.ts";
 import { AppShell } from "./AppShell.tsx";
 import type { Screen } from "./screens.tsx";
+
+// Not vi.stubGlobal: React can still open the feed while afterEach is removing the stubs
+globalThis.EventSource = FakeEventSource as unknown as typeof EventSource;
+vi.mock("../desk/chime.ts", () => ({ chime: vi.fn() }));
 
 const LEE = { displayName: "Lee", role: "staff", csrfToken: "csrf-lee" };
 const OWNER = { displayName: "Jeyo", role: "owner", csrfToken: "csrf-owner" };
@@ -42,6 +47,7 @@ const SCREENS: Screen[] = [
     element: <OneLeaveScreen />,
     inMenu: false,
   },
+  { path: "/desk/approvals", label: "Approvals", group: "desk", element: <h1>Approvals</h1> },
   { path: "/owner/prices", label: "Prices", group: "owner", element: <h1>Prices</h1> },
 ];
 
@@ -56,6 +62,7 @@ function renderAt(path: string): void {
 beforeEach(() => {
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
+  vi.mocked(chime).mockClear();
   setCsrfToken(null);
 });
 
@@ -96,6 +103,27 @@ describe("AppShell", () => {
     });
     const headers = fetchMock.mock.calls[1]?.[1]?.headers as Record<string, string>;
     expect(headers["X-CSRF-Token"]).toBe("csrf-lee");
+  });
+
+  it("puts screens under their own headings, front desk first, and opens the menu on a phone", async () => {
+    serve({ "GET /api/auth/session": json(200, OWNER) });
+    render(
+      <MemoryRouter>
+        <AppShell />
+      </MemoryRouter>,
+    );
+
+    const menu = await screen.findByRole("navigation", { name: "Screens" });
+    expect(
+      within(menu)
+        .getAllByRole("heading")
+        .map((heading) => heading.textContent),
+    ).toEqual(["Front desk", "Members", "Power cut", "Prices and stock", "Settings", "Records"]);
+    const button = screen.getByRole("button", { name: "Menu" });
+    fireEvent.click(button);
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(within(menu).getByRole("link", { name: "Clock" }));
+    expect(button.getAttribute("aria-expanded")).toBe("false");
   });
 
   it("shows staff only the front desk group", async () => {
@@ -156,7 +184,8 @@ describe("AppShell", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
 
-    expect((await screen.findByRole("alert")).textContent).toContain("Couldn't sign out.");
+    // The start screen shows an alert of its own, since it can't reach the gym PC either
+    expect((await screen.findByText(/^Couldn't sign out\./)).getAttribute("role")).toBe("alert");
     expect(screen.getByRole("heading", { name: "Welcome, Lee" })).toBeDefined();
   });
 
@@ -197,7 +226,38 @@ describe("AppShell", () => {
     // Back on the same screen, as whoever signed in, and no longer paused
     expect(await screen.findByRole("heading", { name: "Leave requests" })).toBeDefined();
     expect(screen.getByText("Jeyo")).toBeDefined();
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("");
+  });
+
+  it("counts waiting requests in the menu, says so on other screens, and chimes for new ones only", async () => {
+    serve({ "GET /api/auth/session": json(200, LEE) });
+    renderAt("/leave");
+    await screen.findByRole("heading", { name: "Leave requests" });
+    const feed = FakeEventSource.last!;
+
+    feed.send("approvals", []);
+    expect(chime).not.toHaveBeenCalled();
+    feed.send("approvals", [{ id: 1 }, { id: 2 }]);
+    expect(chime).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("link", { name: "Approvals 2 waiting" })).toBeDefined();
+    // One was answered at another desk: a smaller count, no sound
+    feed.send("approvals", [{ id: 2 }]);
+    expect(chime).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("link", { name: "1 request is waiting for approval" }));
+
+    expect(screen.getByRole("heading", { name: "Approvals" })).toBeDefined();
+    expect(screen.getByRole("status").textContent).toBe("");
+  });
+
+  it("shows the sign-in screen when the live feed says the session ended", async () => {
+    serve({ "GET /api/auth/session": json(200, LEE) });
+    renderAt("/leave");
+    await screen.findByRole("heading", { name: "Leave requests" });
+
+    FakeEventSource.last!.send("signed_out", {});
+
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeDefined();
+    expect(FakeEventSource.last!.closed).toBe(true);
   });
 
   it("shows the sign-in screen when the gym PC can't be reached on load", async () => {
